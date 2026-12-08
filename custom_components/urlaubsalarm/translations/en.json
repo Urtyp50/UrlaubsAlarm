@@ -32,12 +32,16 @@
           "notify_entity": "Notify (empty = Home Assistant notification)",
           "travel_types": "Travel type (empty = all)",
           "mega_per_day": "Mega deal: at most per person and day",
-          "mega_discount": "Mega deal: at least discount"
+          "mega_discount": "Mega deal: at least discount",
+          "luggage": "Flight + hotel: checked bag per person and flight",
+          "transfer": "Flight + hotel: transfer for everyone, there and back"
         },
         "data_description": {
           "travel_types": "Beach, city trip, culture & tour, long haul, wellness, winter & ski. Sorted by destination, hotel and the categories of urlaubstracker.at.",
           "mega_per_day": "Mega deals show as banners (at most 3) and are announced once, whatever the travel type, price limit and destinations. 0 = off.",
-          "mega_discount": "Discount named by the provider, in percent. 0 = off."
+          "mega_discount": "Discount named by the provider, in percent. 0 = off.",
+          "luggage": "Ryanair fares include a small cabin bag only. Added per person for the flight there and back. 0 = cabin bag only.",
+          "transfer": "Taxi or shuttle from the destination airport to the hotel and back, for the whole group. 0 = not added."
         }
       }
     }
@@ -71,12 +75,16 @@
           "notify_entity": "Notify (empty = Home Assistant notification)",
           "travel_types": "Travel type (empty = all)",
           "mega_per_day": "Mega deal: at most per person and day",
-          "mega_discount": "Mega deal: at least discount"
+          "mega_discount": "Mega deal: at least discount",
+          "luggage": "Flight + hotel: checked bag per person and flight",
+          "transfer": "Flight + hotel: transfer for everyone, there and back"
         },
         "data_description": {
           "travel_types": "Beach, city trip, culture & tour, long haul, wellness, winter & ski. Sorted by destination, hotel and the categories of urlaubstracker.at.",
           "mega_per_day": "Mega deals show as banners (at most 3) and are announced once, whatever the travel type, price limit and destinations. 0 = off.",
-          "mega_discount": "Discount named by the provider, in percent. 0 = off."
+          "mega_discount": "Discount named by the provider, in percent. 0 = off.",
+          "luggage": "Ryanair fares include a small cabin bag only. Added per person for the flight there and back. 0 = cabin bag only.",
+          "transfer": "Taxi or shuttle from the destination airport to the hotel and back, for the whole group. 0 = not added."
         }
       }
     }

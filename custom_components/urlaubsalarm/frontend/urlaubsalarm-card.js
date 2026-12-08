@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
@@ -16,6 +16,14 @@ const day = (iso) => {
 const TYPES = { bade: "Badeurlaub", stadt: "Städtetrip", kultur: "Kultur & Rundreise", fern: "Fernreise", wellness: "Wellness", ski: "Winter & Ski" };
 const MEGA_BANNERS = 3;
 const stars = (n) => (n ? "★".repeat(Math.round(n)) : "");
+const KINDS = { pauschal: { label: "Pauschalreise", icon: "🧳", sub: "Buchbare Pauschalreisen" }, flughotel: { label: "Flug + Hotel", icon: "✈️", sub: "Flug und Hotel getrennt gebucht, Preis für die ganze Reise" } };
+const kindOf = (o) => (o.kind === "flughotel" ? "flughotel" : "pauschal");
+const time = (iso) => (iso && iso.length >= 16 ? iso.slice(11, 16) : "");
+const dayShort = (iso) => {
+  if (!iso) return "?";
+  const [, m, d] = iso.slice(0, 10).split("-");
+  return `${+d}.${+m}.`;
+};
 
 class UrlaubsAlarmCard extends HTMLElement {
   constructor() {
@@ -27,6 +35,9 @@ class UrlaubsAlarmCard extends HTMLElement {
     this._showTips = false;
     this._sig = "";
     this._megaType = "";
+    let tab = "pauschal";
+    try { tab = localStorage.getItem("ua_tab") || tab; } catch { /* no storage */ }
+    this._tab = KINDS[tab] ? tab : "pauschal";
   }
 
   setConfig(config) {
@@ -66,7 +77,7 @@ class UrlaubsAlarmCard extends HTMLElement {
   }
 
   _offers() {
-    let list = [...(this._data.offers || [])];
+    let list = (this._data.offers || []).filter((o) => kindOf(o) === this._tab);
     if (this._onlyMatches) list = list.filter((o) => o.match);
     const by = {
       price: (a, b) => a.price_per_person - b.price_per_person,
@@ -92,10 +103,15 @@ class UrlaubsAlarmCard extends HTMLElement {
     if (s.beach) parts.push(s.beach === "direkt" ? "direkt am Strand" : "Strand");
     if ((s.travel_types || []).length) parts.push(s.travel_types.join(" / "));
     if (s.price_limit) parts.push(`bis ${euro(s.price_limit)} ${s.price_mode === "total" ? "gesamt" : "p. P."}`);
+    if (this._tab === "flughotel" && s.luggage != null) {
+      parts.push(s.luggage ? `Koffer ${euro(s.luggage)} p. P. und Flug` : "nur Handgepäck");
+      parts.push(s.transfer ? `Transfer ${euro(s.transfer)}` : "ohne Transfer");
+    }
     return parts.join(" · ");
   }
 
   _offerHtml(o) {
+    if (kindOf(o) === "flughotel") return this._tripHtml(o);
     const url = safeUrl(o.url);
     const img = safeUrl(o.image);
     const badges = [
@@ -123,6 +139,53 @@ class UrlaubsAlarmCard extends HTMLElement {
       </a>`;
   }
 
+  /* flight + hotel booked separately: both parts with their own booking link, the price is the whole trip */
+  _tripHtml(o) {
+    const f = o.flight || {};
+    const hotelUrl = safeUrl(o.url);
+    const flightUrl = safeUrl(f.url);
+    const img = safeUrl(o.image);
+    const badges = [
+      ...(o.types || []).map((t) => TYPES[t] || t),
+      o.board,
+      o.wifi ? "WLAN" : null,
+      o.beach === "direkt" ? "direkt am Strand" : o.beach ? "Strand" : null,
+      o.airport_km != null ? `${Math.round(o.airport_km)} km vom Flughafen` : null,
+    ].filter(Boolean);
+    const parts = [
+      `Flug ${euro(f.price)}`,
+      `Hotel ${euro(o.hotel_price)}`,
+      o.luggage ? `Gepäck ${euro(o.luggage)}` : "nur Handgepäck",
+      o.transfer ? `Transfer ${euro(o.transfer)}` : null,
+    ].filter(Boolean);
+    return `
+      <div class="offer trip ${o.match ? "match" : ""}">
+        ${img ? `<img loading="lazy" src="${esc(img)}" alt="">` : `<div class="noimg">🏨</div>`}
+        <div class="body">
+          <div class="hotel">${o.match ? "🔔 " : ""}${esc(o.hotel)} <span class="stars">${stars(o.stars)}</span></div>
+          <div class="loc">${esc(o.location || "")}</div>
+          <div class="when">✈️ ${esc(f.airline || "")} ${esc(f.origin || "")} → ${esc(f.destination || "")} · hin ${dayShort(f.out_departure)} ${time(f.out_departure)} · zurück ${dayShort(f.back_departure)} ${time(f.back_departure)} · ${esc(o.nights)} Nächte</div>
+          <div class="badges">${badges.map((b) => `<span>${esc(b)}</span>`).join("")}</div>
+          <div class="who">${parts.map(esc).join(" + ")}</div>
+          <div class="book">
+            ${flightUrl ? `<a class="btn" href="${esc(flightUrl)}" target="_blank" rel="noopener">✈️ Flug buchen</a>` : ""}
+            ${hotelUrl ? `<a class="btn" href="${esc(hotelUrl)}" target="_blank" rel="noopener">🏨 Hotel buchen</a>` : ""}
+          </div>
+        </div>
+        <div class="price">
+          <b>${euro(o.price_per_person)}</b><small>p. P.</small>
+          <span class="total">${euro(o.price_total)} für ${esc(o.adults)}</span>
+        </div>
+      </div>`;
+  }
+
+  _tabsHtml(all) {
+    return `<div class="tabs">${Object.entries(KINDS).map(([k, v]) => {
+      const n = all.filter((o) => kindOf(o) === k).length;
+      return `<button class="tab ${k === this._tab ? "on" : ""}" data-tab="${k}">${v.icon} ${esc(v.label)} <span>${n}</span></button>`;
+    }).join("")}</div>`;
+  }
+
   /* mega deals: whatever the filters, at most 3 banners, chosen by travel type */
   _megaHtml(list) {
     if (!list.length) return "";
@@ -135,7 +198,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     const banner = (m) => {
       const url = safeUrl(m.url);
       const what = m.kind === "offer"
-        ? `${euro(m.price_per_person)} p. P. · ${euro(m.price_total)} für ${esc(m.adults)} · ${esc(m.nights)} Nächte ab ${day(m.start_date)} · ${esc(m.provider)}`
+        ? `${m.flight ? "✈️ Flug + Hotel · " : ""}${euro(m.price_per_person)} p. P. · ${euro(m.price_total)} für ${esc(m.adults)} · ${esc(m.nights)} Nächte ab ${day(m.start_date)} · ${esc(m.provider)}`
         : `Tipp von urlaubstracker.at${m.published ? ` · ${day(m.published)}` : ""}`;
       return `<a class="promo" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ""}>
         <span class="fire">🔥</span>
@@ -158,24 +221,31 @@ class UrlaubsAlarmCard extends HTMLElement {
     const d = this._data;
     let body;
     let pill = "";
-    let sub = "Buchbare Pauschalreisen";
+    let sub = KINDS[this._tab].sub;
     if (d.missing) {
       body = `<p class="empty sec">UrlaubsAlarm ist noch nicht eingerichtet (Einstellungen → Geräte & Dienste → Integration hinzufügen).</p>`;
     } else {
+      const all = d.offers || [];
       const offers = this._offers();
+      const inTab = all.filter((o) => kindOf(o) === this._tab);
       const errors = Object.entries(d.errors || {});
-      const matches = (d.offers || []).filter((o) => o.match).length;
-      const best = (d.offers || []).length ? Math.min(...d.offers.map((o) => o.price_per_person)) : null;
-      pill = matches ? `<span class="pill alarm"><span class="dot"></span>${matches} Alarm${matches > 1 ? "e" : ""}</span>`
-        : `<span class="pill ${(d.offers || []).length ? "ok" : "idle"}"><span class="dot"></span>${(d.offers || []).length} Angebote</span>`;
+      const allMatches = all.filter((o) => o.match).length;
+      const matches = inTab.filter((o) => o.match).length;
+      const best = inTab.length ? Math.min(...inTab.map((o) => o.price_per_person)) : null;
+      pill = allMatches ? `<span class="pill alarm"><span class="dot"></span>${allMatches} Alarm${allMatches > 1 ? "e" : ""}</span>`
+        : `<span class="pill ${all.length ? "ok" : "idle"}"><span class="dot"></span>${all.length} Angebote</span>`;
       sub = this._searchLine(d.search);
+      const empty = this._tab === "flughotel"
+        ? "Keine buchbare Kombination aus Flug und Hotel für diese Suche. Ist der Anbieter „Ryanair + Hotel“ eingeschaltet?"
+        : "Keine buchbaren Pauschalreisen für diese Suche.";
       body = `
         ${this._megaHtml(d.mega || [])}
         ${errors.length ? `<div class="sec"><div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>` : ""}
         <div class="sec">
+          ${this._tabsHtml(all)}
           <div class="big">
             <div class="end k"><em>ab pro Person</em><b>${euro(best)}</b></div>
-            <div class="end"><em>Angebote</em><b>${(d.offers || []).length}</b></div>
+            <div class="end"><em>${esc(KINDS[this._tab].label)}</em><b>${inTab.length}</b></div>
             <div class="end"><em>Tipps</em><b>${(d.tips || []).length}</b></div>
           </div>
         </div>
@@ -191,7 +261,7 @@ class UrlaubsAlarmCard extends HTMLElement {
             <button id="tips" class="mode ${this._showTips ? "on" : ""}">💡 Tipps (${(d.tips || []).length})</button>
           </div>
           ${this._showTips ? `<div class="tips">${(d.tips || []).map((t) => this._tipHtml(t)).join("") || `<p class="empty">Keine Tipps.</p>`}</div>` : ""}
-          <div class="list">${offers.map((o) => this._offerHtml(o)).join("") || `<p class="empty">Keine buchbaren Angebote für diese Suche.</p>`}</div>
+          <div class="list">${offers.map((o) => this._offerHtml(o)).join("") || `<p class="empty">${esc(empty)}</p>`}</div>
           <div class="foot">${d.updated ? `Stand ${new Date(d.updated).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · ` : ""}v${VERSION}</div>
         </div>`;
     }
@@ -201,6 +271,11 @@ class UrlaubsAlarmCard extends HTMLElement {
     this.shadowRoot.getElementById("sort")?.addEventListener("change", (e) => { this._sort = e.target.value; this._render(); });
     this.shadowRoot.getElementById("only")?.addEventListener("click", () => { this._onlyMatches = !this._onlyMatches; this._render(); });
     this.shadowRoot.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { this._megaType = b.dataset.mt; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+      this._tab = b.dataset.tab;
+      try { localStorage.setItem("ua_tab", this._tab); } catch { /* no storage */ }
+      this._render();
+    }));
     this.shadowRoot.getElementById("tips")?.addEventListener("click", () => { this._showTips = !this._showTips; this._render(); });
   }
 }
@@ -267,6 +342,14 @@ const CSS = `
   .offer.match .price b { color:var(--ua); }
   .price small, .total { color:var(--muted); font-size:.7rem; font-variant-numeric:tabular-nums; }
   .disc { background:#c62828; color:#fff; border-radius:8px; padding:1px 6px; font-size:.66rem; font-weight:700; margin-bottom:2px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:12px; }
+  .tab { height:42px; border:1px solid var(--line); border-radius:12px; background:var(--bg2); color:var(--muted); font:inherit;
+         font-size:.85rem; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:all .2s ease; }
+  .tab span { font-size:.75rem; opacity:.8; margin-left:2px; }
+  .tab.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
+  .book { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .btn { display:inline-flex; align-items:center; height:30px; padding:0 12px; border-radius:10px; background:var(--ua); color:#fff;
+         font-size:.75rem; font-weight:600; white-space:nowrap; }
   .tip { background:var(--bg2); border-radius:12px; padding:9px 10px; font-size:.85rem; border:1px solid transparent; }
   .tip.match { border-color:var(--ua); }
   .tip small { color:var(--muted); }
@@ -280,5 +363,5 @@ const CSS = `
 if (!customElements.get("urlaubsalarm-card")) {
   customElements.define("urlaubsalarm-card", UrlaubsAlarmCard);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: "urlaubsalarm-card", name: "UrlaubsAlarm", description: "Buchbare Pauschalreisen und Urlaubs-Tipps" });
+  window.customCards.push({ type: "urlaubsalarm-card", name: "UrlaubsAlarm", description: "Buchbare Pauschalreisen, Flug + Hotel und Urlaubs-Tipps" });
 }

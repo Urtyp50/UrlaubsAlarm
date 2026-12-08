@@ -22,6 +22,7 @@ from .const import (
     CONF_DATE_FROM,
     CONF_DATE_TO,
     CONF_DESTINATIONS,
+    CONF_LUGGAGE,
     CONF_MEGA_DISCOUNT,
     CONF_MEGA_PER_DAY,
     CONF_MIN_STARS,
@@ -32,15 +33,18 @@ from .const import (
     CONF_PRICE_MODE,
     CONF_PROVIDERS,
     CONF_TIPS,
+    CONF_TRANSFER,
     CONF_TRAVEL_TYPES,
     CONF_WIFI,
     DEFAULT_ADULTS,
     DEFAULT_AIRPORTS,
+    DEFAULT_LUGGAGE,
     DEFAULT_NIGHTS,
     DEFAULT_MEGA_DISCOUNT,
     DEFAULT_MEGA_PER_DAY,
     DEFAULT_PRICE_MODE,
     DEFAULT_PROVIDERS,
+    DEFAULT_TRANSFER,
     DOMAIN,
     PRICE_PER_PERSON,
     PRICE_TOTAL,
@@ -110,6 +114,8 @@ def _schema(values: dict[str, Any]) -> vol.Schema:
             vol.Optional(CONF_DESTINATIONS, **default(CONF_DESTINATIONS)): selector.TextSelector(),
             vol.Required(CONF_MEGA_PER_DAY, **default(CONF_MEGA_PER_DAY, DEFAULT_MEGA_PER_DAY)): _number(0, 500, 1, "€"),
             vol.Required(CONF_MEGA_DISCOUNT, **default(CONF_MEGA_DISCOUNT, DEFAULT_MEGA_DISCOUNT)): _number(0, 90, 1, "%"),
+            vol.Required(CONF_LUGGAGE, **default(CONF_LUGGAGE, DEFAULT_LUGGAGE)): _number(0, 300, 1, "€"),
+            vol.Required(CONF_TRANSFER, **default(CONF_TRANSFER, DEFAULT_TRANSFER)): _number(0, 2000, 5, "€"),
             vol.Optional(CONF_NOTIFY_ENTITY, **default(CONF_NOTIFY_ENTITY)): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="notify")
             ),
@@ -133,7 +139,7 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
 def _normalize(user_input: dict[str, Any]) -> dict[str, Any]:
     """Whole numbers from the number boxes (they come as floats)."""
     data = dict(user_input)
-    for key in (CONF_ADULTS, CONF_NIGHTS_MIN, CONF_NIGHTS_MAX, CONF_MIN_STARS, CONF_MEGA_PER_DAY, CONF_MEGA_DISCOUNT):
+    for key in (CONF_ADULTS, CONF_NIGHTS_MIN, CONF_NIGHTS_MAX, CONF_MIN_STARS, CONF_MEGA_PER_DAY, CONF_MEGA_DISCOUNT, CONF_LUGGAGE, CONF_TRANSFER):
         if data.get(key) is not None:
             data[key] = int(data[key])
     return data
@@ -141,7 +147,7 @@ def _normalize(user_input: dict[str, Any]) -> dict[str, Any]:
 
 class UrlaubsAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
-    MINOR_VERSION = 4  # added to the providers: 1.2 restplatzbörse.at, 1.3 HOFER REISEN and Lidl Reisen, 1.4 TUI
+    MINOR_VERSION = 5  # added to the providers: 1.2 restplatzbörse.at, 1.3 HOFER REISEN and Lidl Reisen, 1.4 TUI, 1.5 Flug + Hotel
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

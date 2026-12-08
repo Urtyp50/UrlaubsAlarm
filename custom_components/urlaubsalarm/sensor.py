@@ -9,10 +9,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import UrlaubsAlarmConfigEntry
-from .const import AIRPORTS, BOARDS, DOMAIN, PROVIDER_NAMES, TRAVEL_TYPES
+from .const import AIRPORTS, BOARDS, DOMAIN, KINDS, PROVIDER_NAMES, TRAVEL_TYPES
 from .coordinator import UrlaubsAlarmCoordinator
 
-MAX_OFFERS_ATTR = 40
+MAX_OFFERS_ATTR = 40  # per kind (tab of the card)
 MAX_TIPS_ATTR = 20
 
 
@@ -91,9 +91,15 @@ class OfferCountSensor(_Base):
                 "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
                 "mega_per_day": self.coordinator.mega_per_day,
                 "mega_discount": self.coordinator.mega_discount,
+                "luggage": search.luggage,
+                "transfer": search.transfer,
             },
             "mega": data.mega,
-            "offers": [_offer(self.coordinator, o, matches) for o in data.offers[:MAX_OFFERS_ATTR]],
+            "offers": [
+                _offer(self.coordinator, o, matches)
+                for kind in KINDS
+                for o in [o for o in data.offers if o.kind == kind][:MAX_OFFERS_ATTR]
+            ],
         }
 
 

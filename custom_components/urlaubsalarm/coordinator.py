@@ -191,7 +191,7 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         if not (new_offers or new_tips):
             return
         lines = [
-            f"• {o.hotel} ({o.location or PROVIDER_NAMES.get(o.provider, o.provider)}): "
+            f"• {'✈️ Flug + Hotel: ' if o.flight else ''}{o.hotel} ({o.location or PROVIDER_NAMES.get(o.provider, o.provider)}): "
             f"{o.price_per_person:.0f} € p. P., {o.price_total:.0f} € gesamt, {o.nights} Nächte ab {_short(o.start_date)}"
             for o in new_offers[:8]
         ] + [f"• Tipp: {t.title}" for t in new_tips[:5]]

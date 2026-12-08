@@ -31,6 +31,8 @@ from urlaubsalarm.const import (  # noqa: E402
     BOARDS,
     DEFAULT_ADULTS,
     DEFAULT_AIRPORTS,
+    DEFAULT_LUGGAGE,
+    DEFAULT_TRANSFER,
     DEFAULT_MEGA_DISCOUNT,
     DEFAULT_MEGA_PER_DAY,
     DEFAULT_NIGHTS,
@@ -89,6 +91,8 @@ def defaults(today: date | None = None) -> dict[str, Any]:
         "travel_types": [],
         "mega_per_day": DEFAULT_MEGA_PER_DAY,
         "mega_discount": DEFAULT_MEGA_DISCOUNT,
+        "luggage": DEFAULT_LUGGAGE,
+        "transfer": DEFAULT_TRANSFER,
     }
 
 
@@ -133,6 +137,8 @@ def validate(raw: dict[str, Any], today: date | None = None) -> dict[str, Any]:
     opts["travel_types"] = [t for t in raw.get("travel_types") or [] if t in TRAVEL_TYPES]
     opts["mega_per_day"] = _int(raw.get("mega_per_day", DEFAULT_MEGA_PER_DAY), 0, 500, DEFAULT_MEGA_PER_DAY)
     opts["mega_discount"] = _int(raw.get("mega_discount", DEFAULT_MEGA_DISCOUNT), 0, 90, DEFAULT_MEGA_DISCOUNT)
+    opts["luggage"] = _int(raw.get("luggage", DEFAULT_LUGGAGE), 0, 300, DEFAULT_LUGGAGE)
+    opts["transfer"] = _int(raw.get("transfer", DEFAULT_TRANSFER), 0, 2000, DEFAULT_TRANSFER)
     return opts
 
 
@@ -184,6 +190,7 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
             "price_limit": limit, "price_mode": mode, "destinations": destinations,
             "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
             "mega_per_day": opts.get("mega_per_day"), "mega_discount": opts.get("mega_discount"),
+            "luggage": search.luggage, "transfer": search.transfer,
         },
         "mega": mega,
         "offers": [

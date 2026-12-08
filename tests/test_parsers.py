@@ -13,6 +13,16 @@ from urlaubsalarm.models import board_code, mega_reason, offer_types, tip_types
 from urlaubsalarm import engine
 from urlaubsalarm.sources import billa, hofer, lidl, restplatzboerse, urlaubstracker
 
+def _run(coro):
+    """Run a coroutine on its own loop. Not asyncio.run: that leaves the process without an event loop,
+    and the Home Assistant tests that follow in the same run need one."""
+    loop = asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
+
+
 SEARCH = Search(
     date_from="2027-07-01", date_to="2027-08-31", adults=4, nights_min=7, nights_max=7,
     airports=["VIE", "GRZ"], min_stars=4, boards=["hp", "ai"], wifi=True, beach="nah",
@@ -145,7 +155,7 @@ def test_tui_package_found_twice_is_shown_once():
         offers = tui_offers if json_body.get("TourOperatorCodes") else general
         return json.dumps({"Offers": [_raw(o) for o in offers]})
 
-    result = asyncio.run(engine.run(fetch, TUI_SEARCH, ["restplatzboerse", "tui"], False, None, "per_person", pause=0))
+    result = _run(engine.run(fetch, TUI_SEARCH, ["restplatzboerse", "tui"], False, None, "per_person", pause=0))
     assert sorted(map(str, asked)) == ["None", "['TUID', 'XTUI']"]
     assert len(result.offers["tui"]) == 39
     # the same TUI package goes, another operator's cheaper offer for the same hotel stays
@@ -350,3 +360,95 @@ def test_lidl_offers():
 def test_lidl_unexpected_answer_is_an_error():
     with pytest.raises(ValueError):
         lidl.parse({"errors": [{"message": "x"}]}, SEARCH)
+
+
+# ------------------------------------------------------------------ Flug + Hotel
+from urlaubsalarm.sources import ryanair  # noqa: E402
+
+FH_SEARCH = Search(date_from="2027-06-01", date_to="2027-06-30", adults=4, nights_min=7, nights_max=7, airports=["VIE"])
+
+
+def _fixture(name):
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def test_ryanair_fares_url_asks_for_every_traveller():
+    q = parse_qs(urlparse(ryanair.fares_url(FH_SEARCH, "VIE")).query)
+    assert q["departureAirportIataCode"] == ["VIE"] and q["adultPaxCount"] == ["4"]
+    assert q["outboundDepartureDateFrom"] == ["2027-06-01"] and q["outboundDepartureDateTo"] == ["2027-06-23"]
+    assert q["inboundDepartureDateFrom"] == ["2027-06-08"] and q["inboundDepartureDateTo"] == ["2027-06-30"]
+    assert q["durationFrom"] == ["7"] and q["durationTo"] == ["7"]
+
+
+def test_ryanair_fares_and_airports():
+    flights = ryanair.parse_fares(json.loads(_fixture("ryanair_fares.json")), FH_SEARCH)
+    assert len(flights) == 30 and flights == sorted(flights, key=lambda f: f["price"])
+    dbv = flights[0]
+    assert (dbv["origin"], dbv["destination"], dbv["price"], dbv["nights"]) == ("VIE", "DBV", 243.92, 7)  # for all 4
+    q = parse_qs(urlparse(dbv["url"]).query)
+    assert q["adults"] == ["4"] and q["dateOut"] == ["2027-06-08"] and q["dateIn"] == ["2027-06-15"]
+    airports = ryanair.parse_airports(json.loads(_fixture("ryanair_airports.json")))
+    assert len(airports) > 200 and airports["DBV"][0] == pytest.approx(42.56, abs=0.05)
+    with pytest.raises(ValueError):
+        ryanair.parse_fares({"message": "x"}, FH_SEARCH)
+
+
+def test_hotel_body_around_the_airport():
+    body = restplatzboerse.hotel_body(Search(**{**FH_SEARCH.__dict__, "min_stars": 4}), "2027-06-08", "2027-06-15", 42.56, 18.27, 50)
+    assert body["TravelType"] == "Accommodation" and body["DefiniteStartDate"] is True
+    assert (body["StartDate"], body["EndDate"], body["MinDuration"], body["MaxDuration"]) == ("2027-06-08", "2027-06-15", 7, 7)
+    area = body["GeoAreaFilter"]
+    assert area["LowerLeft"]["Latitude"] < 42.56 < area["UpperRight"]["Latitude"]
+    assert area["LowerLeft"]["Longitude"] < 18.27 < area["UpperRight"]["Longitude"]
+    assert body["HotelCategory"] == 4 and "RegionGroups" not in body and "DepartureAirport" not in body
+
+
+def _flight_hotel_fetch(asked):
+    async def fetch(url, json_body=None, headers=None):
+        asked.append((url, json_body))
+        if url == ryanair.AIRPORTS_URL:
+            return _fixture("ryanair_airports.json")
+        if url.startswith(ryanair.FARES_URL):
+            return _fixture("ryanair_fares.json")
+        # every destination gets the hotels around Dubrovnik: only DBV keeps them (distance check)
+        return _fixture("flughotel_hotels.json")
+    return fetch
+
+
+def test_flight_hotel_is_the_whole_trip():
+    asked = []
+    result = _run(engine.run(_flight_hotel_fetch(asked), FH_SEARCH, ["flughotel"], False, None, "per_person", pause=0))
+    assert result.errors == {}
+    offers = engine.select(result.offers["flughotel"], FH_SEARCH, None, "per_person")
+    assert offers and all(o.flight["destination"] == "DBV" for o in offers)  # the others are too far away
+    assert len(offers) <= 5
+    hotel_asks = [b for u, b in asked if b]
+    assert len(hotel_asks) == 12  # the 12 cheapest destinations
+    assert all(b["TravelType"] == "Accommodation" and b["Adults"] == 4 for b in hotel_asks)
+    best = offers[0]
+    assert best.kind == "flughotel" and best.provider == "flughotel"
+    assert best.luggage == 35 * 2 * 4 and best.transfer == 80
+    assert best.price_total == pytest.approx(best.flight["price"] + best.hotel_price + best.luggage + best.transfer, abs=0.05)
+    assert best.start_date == "2027-06-08" and best.nights == 7 and best.departure == "Wien"
+    assert best.airport_km <= 60 and "ibe=hotel" in best.url and "ddate=2027-06-08" in best.url and "rdate=2027-06-15" in best.url
+    assert all(o.price_total / 4 / 7 >= 8 for o in offers)
+
+
+def test_flight_hotel_without_luggage_and_transfer():
+    search = Search(**{**FH_SEARCH.__dict__, "luggage": 0, "transfer": 0})
+    result = _run(engine.run(_flight_hotel_fetch([]), search, ["flughotel"], False, None, "per_person", pause=0))
+    best = engine.select(result.offers["flughotel"], search, None, "per_person")[0]
+    assert best.price_total == pytest.approx(best.flight["price"] + best.hotel_price, abs=0.05)
+
+
+def test_flight_hotel_skips_flights_beyond_the_limit():
+    asked = []
+    _run(engine.run(_flight_hotel_fetch(asked), FH_SEARCH, ["flughotel"], False, 120, "per_person", pause=0))
+    # 120 € per person: flight (from 61 €) + luggage (70 €) + transfer (20 €) alone are more everywhere
+    assert not [b for u, b in asked if b]
+
+
+def test_search_reads_luggage_and_transfer():
+    s = Search.from_options({"date_from": "2027-06-01", "date_to": "2027-06-30", "luggage": "0", "transfer": 120})
+    assert (s.luggage, s.transfer) == (0, 120)
+    assert (Search.from_options({}).luggage, Search.from_options({}).transfer) == (35, 80)

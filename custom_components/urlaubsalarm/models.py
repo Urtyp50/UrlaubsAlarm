@@ -11,6 +11,8 @@ import html
 import re
 import unicodedata
 
+from .const import DEFAULT_LUGGAGE, DEFAULT_TRANSFER, KIND_FLIGHT_HOTEL, KIND_PACKAGE
+
 
 @dataclass
 class Search:
@@ -27,6 +29,9 @@ class Search:
     wifi: bool = False
     beach: str = ""  # '' any, 'nah' beach nearby, 'direkt' directly at the beach
     travel_types: list[str] = field(default_factory=list)  # keys of const.TRAVEL_TYPES, empty = any
+    # Flug + Hotel: what comes on top of flight and hotel, so the price is the whole trip
+    luggage: float = DEFAULT_LUGGAGE  # checked bag, € per person and flight (there, back)
+    transfer: float = DEFAULT_TRANSFER  # airport - hotel and back, € for the whole group
 
     @classmethod
     def from_options(cls, opts: dict, today: date | None = None) -> "Search":
@@ -46,12 +51,29 @@ class Search:
             wifi=bool(opts.get("wifi")),
             beach=opts.get("beach") if opts.get("beach") in ("nah", "direkt") else "",
             travel_types=list(opts.get("travel_types") or []),
+            luggage=_money(opts.get("luggage"), DEFAULT_LUGGAGE),
+            transfer=_money(opts.get("transfer"), DEFAULT_TRANSFER),
         )
+
+
+def _money(value, default: float) -> float:
+    """An amount from the settings; missing = default, 0 = nothing added."""
+    if value is None or value == "":
+        return float(default)
+    try:
+        return max(0.0, round(float(value), 2))
+    except (TypeError, ValueError):
+        return float(default)
 
 
 @dataclass
 class Offer:
-    """A bookable package found by a provider's search for exactly this Search."""
+    """A bookable trip found for exactly this Search.
+
+    kind 'pauschal': a package of one provider. kind 'flughotel': a flight and a hotel booked
+    separately; then `flight` holds the flight, `url` is the hotel, and the price is the whole
+    trip: flight + hotel + luggage + transfer (each part as a total for the group).
+    """
 
     provider: str
     hotel: str
@@ -71,6 +93,13 @@ class Offer:
     regular_price: float | None = None  # per person, before the discount
     rating: float | None = None  # HolidayCheck suns (of 6)
     image: str | None = None
+    kind: str = KIND_PACKAGE
+    flight: dict | None = None  # sources/ryanair.parse_fares
+    hotel_price: float | None = None  # all travellers, all nights
+    luggage: float | None = None
+    transfer: float | None = None
+    airport_km: float | None = None  # hotel - destination airport
+    coordinates: list[float] | None = None  # [latitude, longitude] of the hotel
 
     @property
     def id(self) -> str:

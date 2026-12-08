@@ -27,7 +27,9 @@ def test_web_app_knows_every_provider():
     const = (ROOT / "custom_components/urlaubsalarm/const.py").read_text(encoding="utf-8")
     app = (ROOT / "pwa/site/app.js").read_text(encoding="utf-8")
     keys = set(re.findall(r'^PROVIDER_\w+ = "(\w+)"', const, re.M))
-    shown = set(re.findall(r"(\w+): \"", re.search(r"const PROVIDERS = \{([^}]*)\}", app).group(1)))
+    shown = set()
+    for name in ("PROVIDERS", "FLIGHT_HOTEL"):  # package providers and flight + hotel
+        shown |= set(re.findall(r"(\w+): \"", re.search(rf"const {name} = \{{([^}}]*)\}}", app).group(1)))
     assert keys and keys == shown
 
 

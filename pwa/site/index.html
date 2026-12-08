@@ -68,7 +68,7 @@
     button.go:disabled { opacity:.6; }
     #status { color:var(--secondary-text-color); text-align:center; font-size:.85rem; min-height:1.2em; }
     #version { color:var(--secondary-text-color); opacity:.7; text-align:center; font-size:.72rem; padding-bottom:16px; }
-    #providers { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
+    #providers, #flight_hotel { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
     @media (max-width:520px) { .chips { grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); } }
   </style>
 </head>
@@ -101,7 +101,16 @@
           </div>
         </div>
         <div class="sec"><div class="lbl">Reiseart</div><div class="chips" id="travel_types"></div><div class="hint">Keine Auswahl = alle</div></div>
-        <div class="sec"><div class="lbl">Anbieter</div><div class="chips" id="providers"></div></div>
+        <div class="sec"><div class="lbl">Pauschalreise: Anbieter</div><div class="chips" id="providers"></div></div>
+        <div class="sec">
+          <div class="lbl">Flug + Hotel</div>
+          <div class="chips" id="flight_hotel"></div>
+          <div class="grid" style="margin-top:10px">
+            <label class="f">Koffer € pro Person und Flug<input type="number" name="luggage" min="0" max="300" inputmode="numeric"></label>
+            <label class="f">Transfer € für alle, hin und zurück<input type="number" name="transfer" min="0" max="2000" step="5" inputmode="numeric"></label>
+          </div>
+          <div class="hint">Flug und Hotel werden getrennt gebucht; der Preis ist die ganze Reise: Flug + Hotel + Koffer (hin und zurück) + Transfer. 0 = nicht einrechnen.</div>
+        </div>
         <div class="sec"><div class="lbl">Abflughäfen</div><div class="chips" id="airports"></div></div>
         <div class="sec">
           <div class="lbl">Hotel</div>

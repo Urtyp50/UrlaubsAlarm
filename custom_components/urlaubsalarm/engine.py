@@ -14,9 +14,23 @@ from dataclasses import dataclass, field
 import json
 import logging
 
-from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE, PROVIDER_TUI
+from .const import (
+    FLIGHT_HOTEL_DESTINATIONS,
+    FLIGHT_HOTEL_PER_FLIGHT,
+    FLIGHT_HOTEL_RADIUS_KM,
+    KIND_FLIGHT_HOTEL,
+    MAX_PAGES,
+    MIN_HOTEL_NIGHT,
+    PROVIDER_BILLA,
+    PROVIDER_FLIGHT_HOTEL,
+    PROVIDER_HOFER,
+    PROVIDER_LIDL,
+    PROVIDER_NAMES,
+    PROVIDER_RESTPLATZBOERSE,
+    PROVIDER_TUI,
+)
 from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
-from .sources import billa, hofer, lidl, restplatzboerse, urlaubstracker
+from .sources import billa, hofer, lidl, restplatzboerse, ryanair, urlaubstracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,12 +96,88 @@ async def _tui(fetch: Fetch, search: Search, limit: float | None, mode: str, pau
     return await _restplatzboerse(fetch, search, limit, mode, pause, restplatzboerse.TUI_OPERATORS, PROVIDER_TUI)
 
 
+async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+    """Flight and hotel booked separately, priced as the whole trip.
+
+    1. Ryanair: the cheapest return flight per destination for every traveller, from each chosen airport.
+    2. For the cheapest destinations: hotels of restplatzbörse.at around the destination airport, for
+       exactly the dates of the flight and with the hotel filters of the search.
+    3. Each hotel with its flight: flight + hotel + luggage + transfer.
+    """
+    airports = ryanair.parse_airports(json.loads(await fetch(ryanair.AIRPORTS_URL, headers=ryanair.HEADERS)))
+    flights: list[dict] = []
+    for origin in search.airports:
+        flights += ryanair.parse_fares(json.loads(await fetch(ryanair.fares_url(search, origin), headers=ryanair.HEADERS)), search)
+    luggage = round(search.luggage * 2 * search.adults, 2)
+    chosen: dict[str, dict] = {}  # the cheapest flight to each destination
+    for f in sorted(flights, key=lambda f: f["price"]):
+        if f["destination"] in airports and f["destination"] not in chosen:
+            if limit and not _within(f["price"] + luggage + search.transfer, search.adults, limit, mode):
+                continue  # the flight alone is already beyond the price limit
+            chosen[f["destination"]] = f
+    offers: list[Offer] = []
+    for f in list(chosen.values())[:FLIGHT_HOTEL_DESTINATIONS]:
+        await asyncio.sleep(pause)
+        airport = airports[f["destination"]]
+        start, end = f["out_departure"][:10], f["back_departure"][:10]
+        body = restplatzboerse.hotel_body(search, start, end, *airport, FLIGHT_HOTEL_RADIUS_KM)
+        hotels, _ = restplatzboerse.parse(
+            json.loads(await fetch(restplatzboerse.page_url(1), json_body=body, headers=restplatzboerse.HEADERS)),
+            search, PROVIDER_FLIGHT_HOTEL,
+        )
+        kept = 0
+        for h in sorted(hotels, key=lambda h: h.price_total):
+            km = restplatzboerse.km_between(airport, tuple(h.coordinates)) if h.coordinates else None
+            if km is None or km > FLIGHT_HOTEL_RADIUS_KM * 1.2:  # the map area is a box: its corners are farther
+                continue
+            if not f["nights"] or h.price_total / search.adults / f["nights"] < MIN_HOTEL_NIGHT:
+                continue  # a price like 20 € for a week in a 5-star hotel is a data error, not an offer
+            offer = combine(f, h, search, km)
+            if not fits_search(offer, search):
+                continue
+            offers.append(offer)
+            kept += 1
+            if kept >= FLIGHT_HOTEL_PER_FLIGHT:
+                break
+    return offers
+
+
+def _within(total: float, adults: int, limit: float, mode: str) -> bool:
+    return (total if mode == "total" else total / adults) <= limit
+
+
+def combine(flight: dict, hotel: Offer, search: Search, km: float | None) -> Offer:
+    """One trip: the hotel offer with its flight, luggage and transfer, priced for the whole group."""
+    luggage = round(search.luggage * 2 * search.adults, 2)
+    transfer = round(search.transfer, 2)
+    total = flight["price"] + hotel.price_total + luggage + transfer
+    return Offer(
+        **{
+            **hotel.__dict__,
+            "provider": PROVIDER_FLIGHT_HOTEL,
+            "kind": KIND_FLIGHT_HOTEL,
+            "price_per_person": round(total / search.adults, 2),
+            "nights": flight["nights"],
+            "start_date": flight["out_departure"][:10],
+            "departure": flight["origin_name"],
+            "flight": flight,
+            "hotel_price": hotel.price_total,
+            "luggage": luggage,
+            "transfer": transfer,
+            "airport_km": round(km, 1) if km is not None else None,
+            "discount_percent": None,
+            "regular_price": None,
+        }
+    )
+
+
 PROVIDERS = {
     PROVIDER_BILLA: _billa,
     PROVIDER_RESTPLATZBOERSE: _restplatzboerse,
     PROVIDER_HOFER: _hofer,
     PROVIDER_LIDL: _lidl,
     PROVIDER_TUI: _tui,
+    PROVIDER_FLIGHT_HOTEL: _flight_hotel,
 }
 
 

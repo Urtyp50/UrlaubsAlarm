@@ -6,11 +6,16 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Tests](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml/badge.svg)](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml)
 
-Home-Assistant-Integration und Web-App, die bei österreichischen Reiseanbietern nach **buchbaren Pauschalreisen** sucht, und zwar für deine Reisenden, deinen Zeitraum, deine Dauer und deine Filter. Sie schlägt Alarm, wenn ein Angebot in deinem Preislimit oder an deinem Wunschziel auftaucht.
+Home-Assistant-Integration und Web-App, die für deine Reisenden, deinen Zeitraum, deine Dauer und deine Filter **buchbare Reisen** sucht. Sie schlägt Alarm, wenn ein Angebot in deinem Preislimit oder an deinem Wunschziel auftaucht. Es gibt zwei Bereiche (Reiter in der Karte):
+
+- **Pauschalreise**: Flug + Hotel als ein Paket, bei österreichischen Reiseanbietern
+- **Flug + Hotel**: Flug und Hotel **getrennt gebucht**, mit dem Preis der ganzen Reise (Flug + Hotel + Koffer + Transfer)
 
 Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 
 ## Was es kann
+
+### Pauschalreise
 
 | Quelle | Was gelesen wird | Stand |
 |---|---|---|
@@ -20,6 +25,21 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 | HOFER REISEN | Die Pauschalreise-Suche „Flug + Hotel“ von hofer-reisen.at, günstigstes Angebot je Hotel, mit allen Filtern (auch „direkt am Strand“) | ✅ |
 | Lidl Reisen | Die Pauschalreise-Suche von lidl-reisen.at, mit allen Filtern. Lidl nennt den Abflughafen erst bei der Buchung, und „direkt am Strand“ kennt Lidl nicht (nur „Strand“). | ✅ |
 | TUI | Die Pauschalreisen von TUI aus der Suche von restplatzbörse.at (nur Veranstalter TUI), mit allen Filtern. tui.at selbst sperrt automatische Abfragen, deshalb wird über restplatzbörse.at gebucht. | ✅ |
+
+### Flug + Hotel
+
+| Teil | Quelle | Was gelesen wird |
+|---|---|---|
+| Flug | Ryanair | Der günstigste Hin- und Rückflug je Ziel ab deinen Abflughäfen, für genau deine Reisenden, Nächte und deinen Zeitraum (die Tarifsuche von ryanair.com). Ein Ziel kommt nur, wenn auf dem Flug noch Plätze für alle frei sind. |
+| Hotel | restplatzbörse.at | Für die 12 günstigsten Flugziele die Hotels im Umkreis von 50 km um den Zielflughafen, nur Hotel, für genau die Flugtermine und deine Reisenden, mit allen Hotel-Filtern (Sterne, Verpflegung, WLAN, Strand). Je Flug die 5 günstigsten. |
+
+Der Preis ist **die ganze Reise** für alle Reisenden: Flug + Hotel (alle Nächte) + Aufgabegepäck (einstellbar, Standard 35 € je Person und Flug, also hin und zurück) + Transfer Flughafen–Hotel und zurück (einstellbar, Standard 80 € für alle). Ryanair-Preise enthalten nur ein kleines Handgepäck; 0 € beim Koffer heißt „nur Handgepäck“. Jede Kombination zeigt Flugzeiten, Entfernung des Hotels zum Flughafen und die Preisaufteilung, und hat **zwei Buchungsknöpfe**: „Flug buchen“ öffnet bei Ryanair genau diesen Flug für alle Reisenden, „Hotel buchen“ bei restplatzbörse.at genau dieses Hotel für die Flugtermine. Hotels mit offensichtlich falschem Preis (unter 8 € pro Person und Nacht) werden aussortiert.
+
+Bucht ihr getrennt, gibt es keinen Pauschalreise-Schutz: Fällt der Flug aus, muss das Hotel trotzdem bezahlt werden (und umgekehrt).
+
+**Nicht dabei**, weil sie automatische Abfragen sperren oder in ihrer robots.txt verbieten: Booking.com, Skyscanner, checkfelix, swoodoo (beide KAYAK), Opodo, Wizz Air. Dazu kommt: Preisvergleichsseiten verkaufen selbst nichts, ihre Preise sind nicht garantiert buchbar. Mit einem offiziellen Partner-Zugang (Booking.com Demand API, Skyscanner Travel API, KAYAK Affiliate) lassen sie sich nachrüsten.
+
+### Für beide
 
 **Nur buchbar:** Übernommen wird ein Angebot nur, wenn die Suche des Anbieters es für genau deine Angaben mit Preis liefert. Danach prüft UrlaubsAlarm selbst noch einmal Sterne, WLAN, Strand, Dauer und Zeitraum. Startseiten-Teaser („z. B. 2 Erwachsene …“) werden nie übernommen. Der Preis ist der Stand der letzten Suche und wird beim Buchen beim Anbieter bestätigt.
 
@@ -38,7 +58,7 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 
 ### In Home Assistant
 
-- `sensor.urlaubsalarm_angebote`: Anzahl buchbarer Angebote, mit Liste (Hotel, Ort, Sterne, Verpflegung, Abflug, Termin, Preis p. P. und gesamt, Link)
+- `sensor.urlaubsalarm_angebote`: Anzahl buchbarer Angebote (Pauschalreise und Flug + Hotel), mit Liste (Art, Hotel, Ort, Sterne, Verpflegung, Abflug, Termin, Preis p. P. und gesamt, Link; bei Flug + Hotel dazu Flug, Preisaufteilung und Entfernung zum Flughafen)
 - `sensor.urlaubsalarm_bester_preis_pro_person` und `sensor.urlaubsalarm_bester_gesamtpreis`
 - `sensor.urlaubsalarm_tipps`: Tipps von urlaubstracker.at
 - Dashboard-Karte `custom:urlaubsalarm-card` (siehe unten)
@@ -63,11 +83,11 @@ Die Karte `custom:urlaubsalarm-card` kommt mit der Integration über HACS mit, e
 type: custom:urlaubsalarm-card
 ```
 
-Sie zeigt oben die Mega-Deals, darunter deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
+Sie zeigt oben die Mega-Deals (aus beiden Bereichen), darunter die Reiter **Pauschalreise** und **Flug + Hotel** (die Wahl wird gemerkt), deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
 
 ## Web-App fürs Handy (Docker auf der Synology)
 
-Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Reiseart, Anbieter, Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele, Tipps und die Grenzen für Mega-Deals. Die Einstellungen liegen auf der Synology und zusätzlich im Browser. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
+Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Reiseart, Anbieter, Flug + Hotel mit Koffer und Transfer, Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele, Tipps und die Grenzen für Mega-Deals. Die Einstellungen liegen auf der Synology und zusätzlich im Browser. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
 
 1. Synology: **Container Manager → Projekt → Erstellen**, Name `urlaubsalarm`, Quelle „docker-compose.yml erstellen“, Inhalt von [`docker-compose.yml`](docker-compose.yml) einfügen
 2. Solange das Repository privat ist: bei `GITHUB_TOKEN` einen GitHub-Token mit Lesezugriff auf das Repository eintragen (GitHub → Settings → Developer settings → Fine-grained tokens → Repository access: UrlaubsAlarm, Permissions: Contents *Read-only*)
@@ -75,7 +95,7 @@ Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Su
 
 Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.6.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.7.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 

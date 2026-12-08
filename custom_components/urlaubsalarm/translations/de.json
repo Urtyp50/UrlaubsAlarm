@@ -31,7 +31,9 @@
           "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
           "travel_types": "Reiseart (leer = alle)",
           "mega_per_day": "Mega-Deal: höchstens pro Person und Tag",
-          "mega_discount": "Mega-Deal: mindestens Rabatt"
+          "mega_discount": "Mega-Deal: mindestens Rabatt",
+          "luggage": "Flug + Hotel: Aufgabegepäck pro Person und Flug",
+          "transfer": "Flug + Hotel: Transfer für alle, hin und zurück"
         },
         "data_description": {
           "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
@@ -40,7 +42,9 @@
           "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit.",
           "travel_types": "Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski. Eingeordnet nach Ziel, Hotel und den Kategorien von urlaubstracker.at.",
           "mega_per_day": "Mega-Deals erscheinen als Banner (höchstens 3) und werden einmal gemeldet, unabhängig von Reiseart, Preislimit und Wunschziel. 0 = aus.",
-          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus."
+          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus.",
+          "luggage": "Ryanair-Preise enthalten nur ein kleines Handgepäck. Dieser Betrag kommt je Person für Hin- und Rückflug dazu. 0 = nur Handgepäck.",
+          "transfer": "Taxi oder Shuttle vom Zielflughafen zum Hotel und zurück, für die ganze Gruppe. 0 = nicht einrechnen."
         },
         "description": "Sucht bei österreichischen Reiseanbietern nach buchbaren Pauschalreisen für deine Reisenden, deinen Zeitraum und deine Filter."
       }
@@ -75,7 +79,9 @@
           "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
           "travel_types": "Reiseart (leer = alle)",
           "mega_per_day": "Mega-Deal: höchstens pro Person und Tag",
-          "mega_discount": "Mega-Deal: mindestens Rabatt"
+          "mega_discount": "Mega-Deal: mindestens Rabatt",
+          "luggage": "Flug + Hotel: Aufgabegepäck pro Person und Flug",
+          "transfer": "Flug + Hotel: Transfer für alle, hin und zurück"
         },
         "data_description": {
           "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
@@ -84,7 +90,9 @@
           "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit.",
           "travel_types": "Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski. Eingeordnet nach Ziel, Hotel und den Kategorien von urlaubstracker.at.",
           "mega_per_day": "Mega-Deals erscheinen als Banner (höchstens 3) und werden einmal gemeldet, unabhängig von Reiseart, Preislimit und Wunschziel. 0 = aus.",
-          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus."
+          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus.",
+          "luggage": "Ryanair-Preise enthalten nur ein kleines Handgepäck. Dieser Betrag kommt je Person für Hin- und Rückflug dazu. 0 = nur Handgepäck.",
+          "transfer": "Taxi oder Shuttle vom Zielflughafen zum Hotel und zurück, für die ganze Gruppe. 0 = nicht einrechnen."
         }
       }
     }

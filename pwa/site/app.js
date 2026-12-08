@@ -8,6 +8,7 @@ const form = document.getElementById("form");
 const goButton = form.querySelector("button.go");
 const TRAVEL_TYPES = { bade: "Badeurlaub", stadt: "Städtetrip", kultur: "Kultur & Rundreise", fern: "Fernreise", wellness: "Wellness", ski: "Winter & Ski" };
 const PROVIDERS = { billa: "BILLA Reisen / PENNY Reisen", restplatzboerse: "restplatzbörse.at", hofer: "HOFER REISEN", lidl: "Lidl Reisen", tui: "TUI (über restplatzbörse.at)" };
+const FLIGHT_HOTEL = { flughotel: "Ryanair + Hotel (restplatzbörse.at)" };  // also providers: one list in the settings
 
 function boxes(id, items, name) {
   const set = document.getElementById(id);
@@ -19,13 +20,14 @@ function boxes(id, items, name) {
 }
 boxes("travel_types", TRAVEL_TYPES, "travel_types");
 boxes("providers", PROVIDERS, "providers");
+boxes("flight_hotel", FLIGHT_HOTEL, "providers");
 boxes("airports", AIRPORTS, "airports");
 boxes("boards", BOARDS, "boards");
 
 function fill(s) {
   if (!s || !s.date_from) return;
   localStorage.setItem("ua_settings", JSON.stringify(s));  // shown at once next time, also offline
-  for (const key of ["adults", "date_from", "date_to", "nights_min", "nights_max", "price_mode", "beach", "destinations", "mega_per_day", "mega_discount"]) form.elements[key].value = s[key] ?? "";
+  for (const key of ["adults", "date_from", "date_to", "nights_min", "nights_max", "price_mode", "beach", "destinations", "mega_per_day", "mega_discount", "luggage", "transfer"]) form.elements[key].value = s[key] ?? "";
   form.elements.price_limit.value = s.price_limit ?? "";
   form.elements.min_stars.value = String(s.min_stars || 0);
   form.elements.wifi.checked = !!s.wifi;
@@ -48,6 +50,7 @@ function read() {
     min_stars: +f.min_stars.value, wifi: f.wifi.checked, beach: f.beach.value, tips: f.tips.checked,
     price_limit: f.price_limit.value ? +f.price_limit.value : null, price_mode: f.price_mode.value, destinations: f.destinations.value,
     travel_types: checked("travel_types"), mega_per_day: +f.mega_per_day.value || 0, mega_discount: +f.mega_discount.value || 0,
+    luggage: +f.luggage.value || 0, transfer: +f.transfer.value || 0,
   };
 }
 
