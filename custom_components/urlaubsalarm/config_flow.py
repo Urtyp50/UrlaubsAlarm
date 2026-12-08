@@ -22,6 +22,8 @@ from .const import (
     CONF_DATE_FROM,
     CONF_DATE_TO,
     CONF_DESTINATIONS,
+    CONF_MEGA_DISCOUNT,
+    CONF_MEGA_PER_DAY,
     CONF_MIN_STARS,
     CONF_NIGHTS_MAX,
     CONF_NIGHTS_MIN,
@@ -30,16 +32,20 @@ from .const import (
     CONF_PRICE_MODE,
     CONF_PROVIDERS,
     CONF_TIPS,
+    CONF_TRAVEL_TYPES,
     CONF_WIFI,
     DEFAULT_ADULTS,
     DEFAULT_AIRPORTS,
     DEFAULT_NIGHTS,
+    DEFAULT_MEGA_DISCOUNT,
+    DEFAULT_MEGA_PER_DAY,
     DEFAULT_PRICE_MODE,
     DEFAULT_PROVIDERS,
     DOMAIN,
     PRICE_PER_PERSON,
     PRICE_TOTAL,
     PROVIDER_NAMES,
+    TRAVEL_TYPES,
 )
 
 
@@ -91,6 +97,9 @@ def _schema(values: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_BEACH, **default(CONF_BEACH, "egal")): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=_options(BEACHES), mode=selector.SelectSelectorMode.LIST)
             ),
+            vol.Optional(CONF_TRAVEL_TYPES, **default(CONF_TRAVEL_TYPES, [])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=_options(TRAVEL_TYPES), multiple=True)
+            ),
             vol.Optional(CONF_PRICE_LIMIT, **default(CONF_PRICE_LIMIT)): _number(0, 50000, 10, "€"),
             vol.Required(CONF_PRICE_MODE, **default(CONF_PRICE_MODE, DEFAULT_PRICE_MODE)): selector.SelectSelector(
                 selector.SelectSelectorConfig(
@@ -99,6 +108,8 @@ def _schema(values: dict[str, Any]) -> vol.Schema:
                 )
             ),
             vol.Optional(CONF_DESTINATIONS, **default(CONF_DESTINATIONS)): selector.TextSelector(),
+            vol.Required(CONF_MEGA_PER_DAY, **default(CONF_MEGA_PER_DAY, DEFAULT_MEGA_PER_DAY)): _number(0, 500, 1, "€"),
+            vol.Required(CONF_MEGA_DISCOUNT, **default(CONF_MEGA_DISCOUNT, DEFAULT_MEGA_DISCOUNT)): _number(0, 90, 1, "%"),
             vol.Optional(CONF_NOTIFY_ENTITY, **default(CONF_NOTIFY_ENTITY)): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="notify")
             ),
@@ -122,7 +133,7 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
 def _normalize(user_input: dict[str, Any]) -> dict[str, Any]:
     """Whole numbers from the number boxes (they come as floats)."""
     data = dict(user_input)
-    for key in (CONF_ADULTS, CONF_NIGHTS_MIN, CONF_NIGHTS_MAX, CONF_MIN_STARS):
+    for key in (CONF_ADULTS, CONF_NIGHTS_MIN, CONF_NIGHTS_MAX, CONF_MIN_STARS, CONF_MEGA_PER_DAY, CONF_MEGA_DISCOUNT):
         if data.get(key) is not None:
             data[key] = int(data[key])
     return data

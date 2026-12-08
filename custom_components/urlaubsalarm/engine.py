@@ -15,7 +15,7 @@ import json
 import logging
 
 from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE
-from .models import Offer, Search, Tip, fits_search, within_limit
+from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
 from .sources import billa, restplatzboerse, urlaubstracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,3 +104,31 @@ def select(offers: list[Offer], search: Search, limit: float | None, mode: str) 
 
 def source_name(key: str) -> str:
     return "urlaubstracker.at" if key == TIPS else PROVIDER_NAMES.get(key, key)
+
+
+MEGA_MAX = 12  # kept for the card, which shows the best 3 of the chosen travel type
+
+
+def mega(offers: list[Offer], tips: list[Tip], per_day: float | None, discount: int | None) -> list[tuple[Offer | Tip, str]]:
+    """Mega deals among everything found, whatever the filters: cheapest per day first."""
+    found: dict[str, tuple[Offer | Tip, str]] = {}
+    for item in [*offers, *tips]:
+        reason = mega_reason(item, per_day, discount)
+        if reason and item.id not in found:
+            found[item.id] = (item, reason)
+    return sorted(found.values(), key=lambda x: x[0].price_per_day or 9999)[:MEGA_MAX]
+
+
+def mega_dict(item: Offer | Tip, reason: str) -> dict:
+    """One mega deal for the card: an offer or a tip, with the reason."""
+    data = item.as_dict()
+    if isinstance(item, Offer):
+        data["provider"] = PROVIDER_NAMES.get(item.provider, item.provider)
+        data["kind"] = "offer"
+    else:
+        data["kind"] = "tip"
+    return {**data, "reason": reason}
+
+
+def select_tips(tips: list[Tip], wished_types: list[str]) -> list[Tip]:
+    return [t for t in tips if fits_types(t.types, wished_types)]

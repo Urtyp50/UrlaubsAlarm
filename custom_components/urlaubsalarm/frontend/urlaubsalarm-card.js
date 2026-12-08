@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
@@ -13,6 +13,8 @@ const day = (iso) => {
   const [y, m, d] = iso.split("-");
   return `${+d}.${+m}.${y}`;
 };
+const TYPES = { bade: "Badeurlaub", stadt: "Städtetrip", kultur: "Kultur & Rundreise", fern: "Fernreise", wellness: "Wellness", ski: "Winter & Ski" };
+const MEGA_BANNERS = 3;
 const stars = (n) => (n ? "★".repeat(Math.round(n)) : "");
 
 class UrlaubsAlarmCard extends HTMLElement {
@@ -24,6 +26,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     this._onlyMatches = false;
     this._showTips = false;
     this._sig = "";
+    this._megaType = "";
   }
 
   setConfig(config) {
@@ -52,7 +55,7 @@ class UrlaubsAlarmCard extends HTMLElement {
       this._data = { missing: true };
     } else {
       const a = offers.attributes;
-      this._data = { offers: a.offers || [], search: a.search || {}, errors: a.errors || {}, updated: a.updated, tips: tips?.attributes.tips || [] };
+      this._data = { offers: a.offers || [], mega: a.mega || [], search: a.search || {}, errors: a.errors || {}, updated: a.updated, tips: tips?.attributes.tips || [] };
     }
     this._render();
   }
@@ -87,6 +90,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     if ((s.boards || []).length) parts.push(s.boards.join(" / "));
     if (s.wifi) parts.push("WLAN");
     if (s.beach) parts.push(s.beach === "direkt" ? "direkt am Strand" : "Strand");
+    if ((s.travel_types || []).length) parts.push(s.travel_types.join(" / "));
     if (s.price_limit) parts.push(`bis ${euro(s.price_limit)} ${s.price_mode === "total" ? "gesamt" : "p. P."}`);
     return parts.join(" · ");
   }
@@ -95,6 +99,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     const url = safeUrl(o.url);
     const img = safeUrl(o.image);
     const badges = [
+      ...(o.types || []).map((t) => TYPES[t] || t),
       o.board,
       o.wifi ? "WLAN" : null,
       o.beach === "direkt" ? "direkt am Strand" : o.beach ? "Strand" : null,
@@ -116,6 +121,30 @@ class UrlaubsAlarmCard extends HTMLElement {
           <span class="total">${euro(o.price_total)} für ${esc(o.adults)}</span>
         </div>
       </a>`;
+  }
+
+  /* mega deals: whatever the filters, at most 3 banners, chosen by travel type */
+  _megaHtml(list) {
+    if (!list.length) return "";
+    const present = Object.keys(TYPES).filter((t) => list.some((m) => (m.types || []).includes(t)));
+    if (this._megaType && !present.includes(this._megaType)) this._megaType = "";
+    const shown = list.filter((m) => !this._megaType || (m.types || []).includes(this._megaType)).slice(0, MEGA_BANNERS);
+    const chips = present.length > 1
+      ? `<div class="mtypes">${["", ...present].map((t) => `<button class="mt ${t === this._megaType ? "on" : ""}" data-mt="${t}">${t ? esc(TYPES[t]) : "Alle"}</button>`).join("")}</div>`
+      : "";
+    const banner = (m) => {
+      const url = safeUrl(m.url);
+      const what = m.kind === "offer"
+        ? `${euro(m.price_per_person)} p. P. · ${euro(m.price_total)} für ${esc(m.adults)} · ${esc(m.nights)} Nächte ab ${day(m.start_date)} · ${esc(m.provider)}`
+        : `Tipp von urlaubstracker.at${m.published ? ` · ${day(m.published)}` : ""}`;
+      return `<a class="promo" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ""}>
+        <span class="fire">🔥</span>
+        <span class="pt"><b>${esc(m.hotel || m.title)}</b>
+          <em>${(m.types || []).map((t) => esc(TYPES[t] || t)).join(" · ")}${m.location ? ` · ${esc(m.location)}` : ""}</em>
+          <em>${what}</em></span>
+        <span class="why">${esc(m.reason)}</span></a>`;
+    };
+    return `<div class="sec"><div class="lbl">Mega-Deals <span>unabhängig von deinen Filtern</span></div>${chips}${shown.map(banner).join("")}</div>`;
   }
 
   _tipHtml(t) {
@@ -141,6 +170,7 @@ class UrlaubsAlarmCard extends HTMLElement {
         : `<span class="pill ${(d.offers || []).length ? "ok" : "idle"}"><span class="dot"></span>${(d.offers || []).length} Angebote</span>`;
       sub = this._searchLine(d.search);
       body = `
+        ${this._megaHtml(d.mega || [])}
         ${errors.length ? `<div class="sec"><div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>` : ""}
         <div class="sec">
           <div class="big">
@@ -170,6 +200,7 @@ class UrlaubsAlarmCard extends HTMLElement {
       ${body}</ha-card>`;
     this.shadowRoot.getElementById("sort")?.addEventListener("change", (e) => { this._sort = e.target.value; this._render(); });
     this.shadowRoot.getElementById("only")?.addEventListener("click", () => { this._onlyMatches = !this._onlyMatches; this._render(); });
+    this.shadowRoot.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { this._megaType = b.dataset.mt; this._render(); }));
     this.shadowRoot.getElementById("tips")?.addEventListener("click", () => { this._showTips = !this._showTips; this._render(); });
   }
 }
@@ -196,6 +227,19 @@ const CSS = `
   .end em { display:block; font-style:normal; font-size:.72rem; color:var(--muted); }
   .end b { display:block; font-size:1.25rem; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; white-space:nowrap; }
   .end.k b { color:var(--ua); }
+  .lbl { display:flex; align-items:baseline; gap:8px; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:9px; }
+  .lbl span { margin-left:auto; letter-spacing:0; text-transform:none; }
+  .mtypes { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .mt { height:30px; border:1px solid var(--line); border-radius:14px; background:var(--bg2); color:var(--muted); font:inherit;
+        font-size:.75rem; padding:0 12px; cursor:pointer; }
+  .mt.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
+  .promo { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; margin-top:6px;
+           background:linear-gradient(90deg, rgba(230,81,0,.22), rgba(230,81,0,.08)); border:1px solid rgba(230,81,0,.45); }
+  .fire { font-size:24px; flex:0 0 auto; }
+  .pt { flex:1; min-width:0; }
+  .pt b { display:block; font-size:.92rem; font-weight:600; overflow-wrap:anywhere; }
+  .pt em { display:block; font-style:normal; font-size:.74rem; color:var(--muted); overflow-wrap:anywhere; }
+  .why { flex:0 0 auto; color:#fff; background:var(--ua); border-radius:10px; padding:4px 8px; font-size:.74rem; font-weight:700; white-space:nowrap; }
   .err { color:#ef6c00; background:rgba(239,108,0,.16); border-radius:12px; padding:8px 10px; font-size:.82rem; }
   .bar { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap:6px; margin-bottom:10px; }
   select, .mode { -webkit-appearance:none; appearance:none; box-sizing:border-box; height:38px; border:1px solid var(--line); border-radius:12px;

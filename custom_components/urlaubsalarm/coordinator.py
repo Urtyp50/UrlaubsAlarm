@@ -20,15 +20,20 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_DESTINATIONS,
+    CONF_MEGA_DISCOUNT,
+    CONF_MEGA_PER_DAY,
     CONF_NOTIFY_ENTITY,
     CONF_PRICE_LIMIT,
     CONF_PRICE_MODE,
     CONF_PROVIDERS,
     CONF_TIPS,
+    DEFAULT_MEGA_DISCOUNT,
+    DEFAULT_MEGA_PER_DAY,
     DEFAULT_PRICE_MODE,
     DEFAULT_PROVIDERS,
     DOMAIN,
     EVENT_NEW_OFFER,
+    EVENT_MEGA_DEAL,
     EVENT_NEW_TIP,
     PROVIDER_NAMES,
     REQUEST_TIMEOUT,
@@ -51,6 +56,7 @@ class UrlaubData:
     updated: datetime | None = None
     matches: list[str] = field(default_factory=list)
     tip_matches: list[str] = field(default_factory=list)
+    mega: list[dict] = field(default_factory=list)  # engine.mega_dict, whatever the filters
 
 
 class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
@@ -83,6 +89,18 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
     @property
     def price_mode(self) -> str:
         return self.opts.get(CONF_PRICE_MODE) or DEFAULT_PRICE_MODE
+
+    def _int_opt(self, key: str, default: int) -> int | None:
+        value = self.opts.get(key, default)
+        return int(value) if value else None  # 0 = off
+
+    @property
+    def mega_per_day(self) -> int | None:
+        return self._int_opt(CONF_MEGA_PER_DAY, DEFAULT_MEGA_PER_DAY)
+
+    @property
+    def mega_discount(self) -> int | None:
+        return self._int_opt(CONF_MEGA_DISCOUNT, DEFAULT_MEGA_DISCOUNT)
 
     def is_match(self, offer: Offer) -> bool:
         return is_match(offer, self.destinations, self.price_limit, self.price_mode)
@@ -127,7 +145,9 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
                 offers += result.offers[name]
             else:
                 offers += [Offer(**c) for c in last.get(name) or []]
-        data.tips = result.tips if result.tips is not None else [Tip(**t) for t in last.get(engine.TIPS) or []]
+        all_tips = result.tips if result.tips is not None else [Tip(**t) for t in last.get(engine.TIPS) or []]
+        data.tips = engine.select_tips(all_tips, search.travel_types)
+        data.mega = [engine.mega_dict(i, r) for i, r in engine.mega(offers, all_tips, self.mega_per_day, self.mega_discount)]
         data.errors = {engine.source_name(k): v for k, v in result.errors.items()}
 
         data.offers = engine.select(offers, search, self.price_limit, self.price_mode)
@@ -135,9 +155,9 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         data.tip_matches = [t.id for t in data.tips if tip_matches(t, self.destinations)]
 
         for name in result.offers:
-            last[name] = [_stored(o) for o in data.offers if o.provider == name]
+            last[name] = [_stored(o) for o in result.offers[name]]  # unfiltered: the mega deals need them too
         if result.tips is not None:
-            last[engine.TIPS] = [{k: v for k, v in t.as_dict().items() if k != "id"} for t in result.tips]
+            last[engine.TIPS] = [_stored(t) for t in result.tips]
         self._cache["last"] = last
         await self._announce(data)
         await self._store.async_save(self._cache)
@@ -150,6 +170,16 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         first_run = "announced_init" not in self._cache
         new_offers = [o for o in data.offers if o.id in data.matches and o.id not in announced]
         new_tips = [t for t in data.tips if t.id in data.tip_matches and t.id not in announced]
+        new_mega = [m for m in data.mega if "mega:" + m["id"] not in announced]
+        for deal in new_mega:
+            self.hass.bus.async_fire(EVENT_MEGA_DEAL, deal)
+        announced.extend("mega:" + m["id"] for m in new_mega)
+        if new_mega:
+            await self._notify(
+                "UrlaubsAlarm: Mega-Deal",
+                "\n".join(f"🔥 {m.get('hotel') or m.get('title')} ({m['reason']})" for m in new_mega[:5]),
+                "mega",
+            )
         for offer in new_offers:
             self.hass.bus.async_fire(EVENT_NEW_OFFER, offer.as_dict())
         for tip in new_tips:
@@ -174,7 +204,7 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
             message = f"{len(new_offers)} passende Angebote gefunden. Die günstigsten:\n" + message
         await self._notify(title, message)
 
-    async def _notify(self, title: str, message: str) -> None:
+    async def _notify(self, title: str, message: str, kind: str = "alarm") -> None:
         """Send the alarm; a failing notification must not stop the search."""
         target = self.opts.get(CONF_NOTIFY_ENTITY)
         if target:
@@ -185,14 +215,12 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
                 return
             except HomeAssistantError as err:
                 _LOGGER.warning("Benachrichtigung an %s fehlgeschlagen: %s", target, err)
-        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"{DOMAIN}_alarm")
+        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"{DOMAIN}_{kind}")
 
 
-def _stored(offer: Offer) -> dict:
-    data = offer.as_dict()
-    data.pop("id")
-    data.pop("price_total")
-    return data
+def _stored(item: Offer | Tip) -> dict:
+    """Only the fields of the dataclass, so Offer(**data) / Tip(**data) works again."""
+    return {k: v for k, v in item.as_dict().items() if k not in ("id", "price_total", "types", "price_per_day")}
 
 
 def _short(iso: str | None) -> str:

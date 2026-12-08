@@ -26,6 +26,7 @@ class Search:
     boards: list[str] = field(default_factory=list)  # empty = any
     wifi: bool = False
     beach: str = ""  # '' any, 'nah' beach nearby, 'direkt' directly at the beach
+    travel_types: list[str] = field(default_factory=list)  # keys of const.TRAVEL_TYPES, empty = any
 
     @classmethod
     def from_options(cls, opts: dict, today: date | None = None) -> "Search":
@@ -44,6 +45,7 @@ class Search:
             boards=list(opts.get("boards") or []),
             wifi=bool(opts.get("wifi")),
             beach=opts.get("beach") if opts.get("beach") in ("nah", "direkt") else "",
+            travel_types=list(opts.get("travel_types") or []),
         )
 
 
@@ -78,8 +80,20 @@ class Offer:
     def price_total(self) -> float:
         return round(self.price_per_person * self.adults, 2)
 
+    @property
+    def types(self) -> list[str]:
+        return offer_types(self)
+
+    @property
+    def price_per_day(self) -> float | None:
+        """Per person and day: n nights are n + 1 travel days."""
+        return round(self.price_per_person / (self.nights + 1), 2) if self.nights else None
+
     def as_dict(self) -> dict:
-        return {**asdict(self), "id": self.id, "price_total": self.price_total}
+        return {
+            **asdict(self), "id": self.id, "price_total": self.price_total,
+            "types": self.types, "price_per_day": self.price_per_day,
+        }
 
 
 @dataclass
@@ -97,8 +111,24 @@ class Tip:
     def id(self) -> str:
         return f"{self.source}:{self.url}"
 
+    @property
+    def types(self) -> list[str]:
+        return tip_types(self)
+
+    @property
+    def days(self) -> int | None:
+        """'8 Tage …' in the title; '3 Nächte' counts as 4 days."""
+        m = re.search(r"(\d{1,2})\s*(Tage|Nächte|Naechte)", self.title)
+        if not m:
+            return None
+        return int(m.group(1)) + (1 if m.group(2) != "Tage" else 0) or None
+
+    @property
+    def price_per_day(self) -> float | None:
+        return round(self.price / self.days, 2) if self.price and self.days else None
+
     def as_dict(self) -> dict:
-        return {**asdict(self), "id": self.id}
+        return {**asdict(self), "id": self.id, "types": self.types, "price_per_day": self.price_per_day}
 
 
 # ------------------------------------------------------------------ parsing helpers
@@ -188,6 +218,8 @@ def fits_search(offer: Offer, search: Search) -> bool:
         return False
     if search.boards and board_code(offer.board) not in search.boards:
         return False
+    if not fits_types(offer.types, search.travel_types):
+        return False
     if offer.nights and not (search.nights_min <= offer.nights <= search.nights_max):
         return False
     if offer.start_date and not (search.date_from <= offer.start_date <= search.date_to):
@@ -210,3 +242,81 @@ def is_match(offer: Offer, destinations: list[str], limit: float | None, mode: s
 def tip_matches(tip: Tip, destinations: list[str]) -> bool:
     """A tip raises an alarm only for a wished destination: tips have no reliable price per person."""
     return bool(destinations) and matches_destination(f"{tip.title} {' '.join(tip.categories)}", destinations)
+
+
+# ------------------------------------------------------------------ travel types
+# words (folded: lower case, no accents) that put an offer or a tip into a travel type
+_CITIES = (
+    "rom", "paris", "london", "barcelona", "madrid", "lissabon", "prag", "budapest", "amsterdam", "berlin", "athen",
+    "istanbul", "krakau", "kopenhagen", "stockholm", "oslo", "dublin", "edinburgh", "florenz", "venedig", "mailand",
+    "neapel", "porto", "sevilla", "valencia", "brussel", "hamburg", "munchen", "nurnberg", "dresden", "leipzig",
+    "koln", "new york", "helsinki", "riga", "tallinn", "vilnius", "zagreb", "belgrad", "sofia", "bukarest",
+    "warschau", "danzig", "marrakesch", "dubai", "wien", "salzburg", "verona", "bologna", "malaga",
+)
+_TYPE_WORDS = {
+    "stadt": ("stadtetrip", "stadtereise", "stadtreise", "citytrip", "city trip", "kurztrip", "stadtzentrum", "altstadt"),
+    "kultur": ("rundreise", "kultur", "museum", "festival", "christkind", "weihnachtsmarkt", "adventmarkt", " oper ",
+               "konzert", "musical", "sightseeing", "ausstellung", "of lights"),
+    # words with spaces around them count only as whole words (" kos " is not "kosten")
+    "fern": ("fernreise", "asien", "indischer ozean", "karibik", "thailand", "malediven", "mauritius", "seychellen",
+             "sri lanka", "bali", "indonesien", "vietnam", "mexiko", "dominikanische", "kuba", "jamaika", "bahamas",
+             "kenia", "tansania", "sansibar", "sudafrika", " usa ", "kanada", "brasilien", "japan", "china", "indien",
+             "philippinen", "new york", "florida", "kalifornien", "australien"),
+    "wellness": ("wellness", "therme", " spa ", "sauna", "kurhotel", "beauty"),
+    "ski": ("skiurlaub", " ski ", "skigebiet", "piste", "winterurlaub", "schnee", "skipass"),
+    "bade": ("strand", "beach", "badeurlaub", "baden", "insel", "meer", "all inclusive", "sonnenstrand", "kreta",
+             "mallorca", "rhodos", " kos ", "zypern", "antalya", "hurghada", "kanaren", "teneriffa", "gran canaria",
+             "fuerteventura", "lanzarote", "ibiza", "korfu", "zakynthos", "mykonos", "santorini", "sardinien",
+             "sizilien", "kroatien", "riviera", "costa", "algarve", "malta", "madeira", "kapverden"),
+}
+# countries of the package holidays that are beach holidays as a rule
+_BEACH_COUNTRIES = (
+    "turkei", "griechenland", "spanien", "agypten", "zypern", "bulgarien", "kroatien", "italien", "portugal",
+    "tunesien", "malta", "kap verde", "montenegro", "albanien", "marokko", "vereinigte arabische emirate",
+)
+
+
+def _words_in(text: str) -> list[str]:
+    haystack = " " + re.sub(r"[^\w]+", " ", fold(text)) + " "  # words between single spaces
+    found = [key for key, words in _TYPE_WORDS.items() if any(w in haystack for w in words)]
+    if "stadt" not in found and any(re.search(rf"\b{re.escape(c)}\b", haystack) for c in _CITIES):
+        found.append("stadt")
+    return found
+
+
+def offer_types(offer: Offer) -> list[str]:
+    """Package holiday (flight + hotel): a beach holiday unless it is clearly a city trip."""
+    text = f"{offer.hotel} {offer.location or ''}"
+    types = _words_in(text)
+    country = fold((offer.location or "").split(",")[0])
+    if offer.beach or any(country.startswith(c) for c in _BEACH_COUNTRIES):
+        types.append("bade")
+    if not types:
+        types.append("bade")
+    types = [t for t in types if not (t == "stadt" and offer.beach)]  # a beach hotel in Antalya is no city trip
+    return sorted(set(types), key=list(_TYPE_WORDS).index)
+
+
+def tip_types(tip: Tip) -> list[str]:
+    """From the blog's categories and the title; none found = no travel type."""
+    types = _words_in(f"{tip.title} {' '.join(tip.categories)}")
+    return sorted(set(types), key=list(_TYPE_WORDS).index)
+
+
+def fits_types(types: list[str], wished: list[str]) -> bool:
+    return not wished or bool(set(types) & set(wished))
+
+
+# ------------------------------------------------------------------ mega deals
+_MEGA_WORDS = ("schnapper", "preisfehler", "error fare", "mega-deal", "megadeal", "mega deal", "knaller", "hammer")
+
+
+def mega_reason(item: Offer | Tip, per_day: float | None, discount: int | None) -> str | None:
+    """Why this is a mega deal, or None. Filters, price limit and destinations do not matter here."""
+    if discount and isinstance(item, Offer) and (item.discount_percent or 0) >= discount:
+        return f"−{item.discount_percent} %"
+    if per_day and item.price_per_day is not None and item.price_per_day <= per_day:
+        return f"{item.price_per_day:.0f} € pro Tag"
+    if per_day and isinstance(item, Tip) and any(w in fold(item.title) for w in _MEGA_WORDS):
+        return "Schnapper"
+    return None

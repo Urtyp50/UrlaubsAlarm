@@ -8,7 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.urlaubsalarm.const import DOMAIN, EVENT_NEW_OFFER
+from custom_components.urlaubsalarm.const import DOMAIN, EVENT_MEGA_DEAL, EVENT_NEW_OFFER
 from custom_components.urlaubsalarm.sources import restplatzboerse, urlaubstracker
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -79,6 +79,23 @@ async def test_setup_sensors_and_alarm(hass: HomeAssistant, mock_pages) -> None:
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert len(events) == state.attributes["matches"]  # not announced twice
+
+
+async def test_mega_deals_whatever_the_filters(hass: HomeAssistant, mock_pages) -> None:
+    mega = []
+    hass.bus.async_listen(EVENT_MEGA_DEAL, lambda e: mega.append(e))
+    # only city trips wished, price limit far below everything: the banner still shows the cheap deals
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={**OPTIONS, "travel_types": ["ski"], "price_limit": 10})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    state = next(s for s in hass.states.async_all("sensor") if "offers" in s.attributes)
+    assert int(state.state) == 0
+    assert state.attributes["mega"] and len(mega) == len(state.attributes["mega"])
+    assert all(m["reason"] for m in state.attributes["mega"])
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert len(mega) == len(state.attributes["mega"])  # announced once
 
 
 async def test_old_entry_gets_restplatzboerse(hass: HomeAssistant, mock_pages) -> None:

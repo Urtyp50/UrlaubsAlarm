@@ -28,13 +28,19 @@
           "price_limit": "Preislimit",
           "price_mode": "Preislimit gilt",
           "destinations": "Wunschziele (mit Komma getrennt)",
-          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)"
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
+          "travel_types": "Reiseart (leer = alle)",
+          "mega_per_day": "Mega-Deal: höchstens pro Person und Tag",
+          "mega_discount": "Mega-Deal: mindestens Rabatt"
         },
         "data_description": {
           "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
           "beach": "„am Strand oder in Strandnähe“ nimmt die Angabe des Anbieters. „direkte Strandlage“ lässt nur Hotels mit direkter Strandlage durch.",
           "price_limit": "Nur Angebote bis zu diesem Preis. Leer = kein Limit.",
-          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit."
+          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit.",
+          "travel_types": "Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski. Eingeordnet nach Ziel, Hotel und den Kategorien von urlaubstracker.at.",
+          "mega_per_day": "Mega-Deals erscheinen als Banner (höchstens 3) und werden einmal gemeldet, unabhängig von Reiseart, Preislimit und Wunschziel. 0 = aus.",
+          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus."
         },
         "description": "Sucht bei österreichischen Reiseanbietern nach buchbaren Pauschalreisen für deine Reisenden, deinen Zeitraum und deine Filter."
       }
@@ -66,13 +72,19 @@
           "price_limit": "Preislimit",
           "price_mode": "Preislimit gilt",
           "destinations": "Wunschziele (mit Komma getrennt)",
-          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)"
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)",
+          "travel_types": "Reiseart (leer = alle)",
+          "mega_per_day": "Mega-Deal: höchstens pro Person und Tag",
+          "mega_discount": "Mega-Deal: mindestens Rabatt"
         },
         "data_description": {
           "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
           "beach": "„am Strand oder in Strandnähe“ nimmt die Angabe des Anbieters. „direkte Strandlage“ lässt nur Hotels mit direkter Strandlage durch.",
           "price_limit": "Nur Angebote bis zu diesem Preis. Leer = kein Limit.",
-          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit."
+          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit.",
+          "travel_types": "Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski. Eingeordnet nach Ziel, Hotel und den Kategorien von urlaubstracker.at.",
+          "mega_per_day": "Mega-Deals erscheinen als Banner (höchstens 3) und werden einmal gemeldet, unabhängig von Reiseart, Preislimit und Wunschziel. 0 = aus.",
+          "mega_discount": "Rabatt laut Anbieter, in Prozent. 0 = aus."
         }
       }
     }

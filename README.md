@@ -30,6 +30,8 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 - **Dauer**: mindestens und höchstens so viele Nächte (z. B. 7–10)
 - **Abflughäfen**: Wien, Graz, Linz, Salzburg, Innsbruck, Klagenfurt, Bratislava, München, Ljubljana
 - **Filter**: Mindest-Sterne, Verpflegung (Frühstück, Halbpension, Vollpension, All inclusive), WLAN, Strand (egal / am Strand oder in Strandnähe / direkte Strandlage)
+- **Reiseart**: Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski (keine Auswahl = alle). Jedes Angebot und jeder Tipp wird nach Ziel, Hotel und den Kategorien von urlaubstracker.at eingeordnet. Die Pauschalreisen von BILLA und restplatzbörse.at sind fast immer Badeurlaub, Städtetrips und Kultur kommen vor allem über die Tipps.
+- **Mega-Deals**: bis zu 3 Banner ganz oben, **unabhängig von Reiseart, Preislimit und Wunschzielen**. Ein Mega-Deal kostet höchstens X € pro Person und Tag (Standard 40 €) oder hat mindestens Y % Rabatt (Standard 40 %), dazu „Schnapper“ und „Preisfehler“ von urlaubstracker.at. Die Chips im Banner wählen die Reiseart der gezeigten Deals. Jeder Mega-Deal wird einmal gemeldet. 0 schaltet die jeweilige Grenze aus.
 - **Preislimit**: wahlweise **pro Person** oder **für alle zusammen**. Teurere Angebote werden nicht angezeigt.
 - **Wunschziele** (z. B. `Kreta, Rotes Meer, Mallorca`): Alarm, sobald dort ein Angebot im Limit auftaucht. Ohne Wunschziel, aber mit Preislimit: Alarm für jedes Angebot im Limit. Tipps lösen nur bei einem Wunschziel Alarm aus.
 - **Benachrichtigung** über eine `notify`-Entität (z. B. dein Handy), sonst als Home-Assistant-Meldung. Jedes Angebot wird nur einmal gemeldet.
@@ -40,7 +42,7 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 - `sensor.urlaubsalarm_bester_preis_pro_person` und `sensor.urlaubsalarm_bester_gesamtpreis`
 - `sensor.urlaubsalarm_tipps`: Tipps von urlaubstracker.at
 - Dashboard-Karte `custom:urlaubsalarm-card` (siehe unten)
-- Events `urlaubsalarm_new_offer` und `urlaubsalarm_new_tip` für eigene Automationen
+- Events `urlaubsalarm_new_offer`, `urlaubsalarm_new_tip` und `urlaubsalarm_mega_deal` für eigene Automationen
 - Aktion `urlaubsalarm.refresh`: sofort neu suchen
 
 Gesucht wird alle 6 Stunden, bei allen gewählten Anbietern gleichzeitig. Je Anbieter werden höchstens 3 Seiten gelesen (BILLA Reisen 180, restplatzbörse.at 150 Hotels, günstigste zuerst).
@@ -61,11 +63,11 @@ Die Karte `custom:urlaubsalarm-card` kommt mit der Integration über HACS mit, e
 type: custom:urlaubsalarm-card
 ```
 
-Sie zeigt deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
+Sie zeigt oben die Mega-Deals, darunter deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
 
 ## Web-App fürs Handy (Docker auf der Synology)
 
-Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Anbieter, Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele und Tipps. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
+Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Reiseart, Anbieter, Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele, Tipps und die Grenzen für Mega-Deals. Die Einstellungen liegen auf der Synology und zusätzlich im Browser. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
 
 1. Synology: **Container Manager → Projekt → Erstellen**, Name `urlaubsalarm`, Quelle „docker-compose.yml erstellen“, Inhalt von [`docker-compose.yml`](docker-compose.yml) einfügen
 2. Solange das Repository privat ist: bei `GITHUB_TOKEN` einen GitHub-Token mit Lesezugriff auf das Repository eintragen (GitHub → Settings → Developer settings → Fine-grained tokens → Repository access: UrlaubsAlarm, Permissions: Contents *Read-only*)
@@ -73,7 +75,7 @@ Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Su
 
 Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.3.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.4.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 

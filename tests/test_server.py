@@ -16,12 +16,13 @@ def test_validate_keeps_only_sane_values():
     opts = search.validate(
         {"adults": 99, "airports": ["VIE", "EVIL"], "boards": ["ai", "x"], "beach": "<script>", "price_limit": "-5",
          "price_mode": "bogus", "date_from": "2027-07-01", "date_to": "2027-06-01", "nights_min": 10, "nights_max": 3,
-         "providers": ["billa", "nope"], "destinations": "x" * 1000},
+         "providers": ["billa", "nope"], "destinations": "x" * 1000, "travel_types": ["stadt", "evil"], "mega_per_day": 9999},
         TODAY,
     )
     assert opts["adults"] == 6 and opts["airports"] == ["VIE"] and opts["boards"] == ["ai"]
     assert opts["beach"] == "egal" and opts["price_limit"] is None and opts["price_mode"] == "per_person"
     assert opts["date_from"] == "2027-07-01" and opts["date_to"] > opts["date_from"]
+    assert opts["travel_types"] == ["stadt"] and opts["mega_per_day"] == 500
     assert opts["nights_max"] == 10 and opts["providers"] == ["billa"] and len(opts["destinations"]) == 300
 
 
@@ -56,6 +57,7 @@ def test_run_with_saved_pages():
     assert data["errors"] == {}
     # the saved page is full (60), so the next pages are asked too, at most 3
     assert sum("billareisen" in u for u in asked) <= 3
+    assert len(data["mega"]) >= 1 and all(m["reason"] for m in data["mega"])  # cheap tips of the feed, whatever the filters
     names = {o["provider"] for o in data["offers"]}
     assert names == {"BILLA Reisen / PENNY Reisen", "restplatzbörse.at"}
 

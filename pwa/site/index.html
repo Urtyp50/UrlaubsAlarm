@@ -97,6 +97,7 @@
             <label class="f">Gilt<select name="price_mode"><option value="per_person">pro Person</option><option value="total">für alle zusammen</option></select></label>
           </div>
         </div>
+        <div class="sec"><div class="lbl">Reiseart</div><div class="chips" id="travel_types"></div><div class="hint">Keine Auswahl = alle</div></div>
         <div class="sec"><div class="lbl">Anbieter</div><div class="chips" id="providers"></div></div>
         <div class="sec"><div class="lbl">Abflughäfen</div><div class="chips" id="airports"></div></div>
         <div class="sec">
@@ -114,6 +115,14 @@
         <div class="sec">
           <div class="lbl">Alarm</div>
           <label class="f">Wunschziele, mit Komma getrennt<input type="text" name="destinations" placeholder="z. B. Kreta, Rotes Meer, Mallorca"></label>
+        </div>
+        <div class="sec">
+          <div class="lbl">Mega-Deals</div>
+          <div class="grid">
+            <label class="f">Höchstens € pro Person und Tag<input type="number" name="mega_per_day" min="0" max="500" inputmode="numeric"></label>
+            <label class="f">Oder mindestens Rabatt in %<input type="number" name="mega_discount" min="0" max="90" inputmode="numeric"></label>
+          </div>
+          <div class="hint">Bis zu 3 Banner oben, unabhängig von Reiseart, Preislimit und Wunschzielen. 0 = aus.</div>
         </div>
         <div class="sec"><button class="go" type="submit">Suchen</button></div>
       </form>

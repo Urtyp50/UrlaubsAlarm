@@ -1,7 +1,7 @@
 # UrlaubsAlarm web app on a Synology (Container Manager → Projekt → Erstellen).
 # Loads the UrlaubsAlarm release given in URLAUBSALARM_REF from GitHub and serves the web app with
 # a live search on port 18766. Settings and the last result: volume urlaubsalarm-data
-# URLAUBSALARM_REF: a release tag (e.g. v0.3.0), "latest" (newest release) or "main" (newest code);
+# URLAUBSALARM_REF: a release tag (e.g. v0.4.0), "latest" (newest release) or "main" (newest code);
 #   checked every 6 hours, the server restarts by itself when there is a new version.
 # GITHUB_TOKEN: only while the repository is private (a token with read access to the repository).
 services:

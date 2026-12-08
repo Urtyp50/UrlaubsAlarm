@@ -8,7 +8,8 @@ import json
 
 import pytest
 
-from urlaubsalarm.models import board_code
+from urlaubsalarm.models import board_code, mega_reason, offer_types, tip_types
+from urlaubsalarm import engine
 from urlaubsalarm.sources import billa, restplatzboerse, urlaubstracker
 
 SEARCH = Search(
@@ -174,3 +175,48 @@ def test_helpers():
     assert parse_price("€ 1.274,-") == 1274 and parse_price("520,50") == 520.5
     assert parse_date("ab 1.7.2027") == "2027-07-01" and parse_date("Mi, 22.09.27") == "2027-09-22"
     assert parse_date("31.2.2027") is None
+
+
+def _tip(title, categories=(), price=None):
+    return Tip(source="urlaubstracker", title=title, url="https://www.urlaubstracker.at/x/", price=price, categories=list(categories))
+
+
+def _pkg(**kw):
+    base = dict(provider="billa", hotel="Hotel", price_per_person=600, adults=4, url="https://www.billareisen.at/Reisen/x",
+                location="Türkei, Türkische Riviera, Side", nights=7, start_date="2027-07-01")
+    return Offer(**{**base, **kw})
+
+
+def test_travel_types():
+    assert offer_types(_pkg()) == ["bade"]
+    assert offer_types(_pkg(location="Thailand, Phuket", beach="direkt")) == ["fern", "bade"]
+    assert offer_types(_pkg(location="Italien, Rom", hotel="Hotel Centrale")) == ["stadt", "bade"]
+    assert offer_types(_pkg(location="Spanien, Barcelona", beach="nah")) == ["bade"]  # beach hotel, no city trip
+    assert tip_types(_tip("Festival of Lights in Amsterdam: 3 Tage im tollen Hotel für nur 72€", ["Städtetrips"])) == ["stadt", "kultur"]
+    assert tip_types(_tip("13 Tage Sri Lanka, All Inclusive", ["Fernreise"])) == ["fern", "bade"]
+    assert tip_types(_tip("Skiurlaub in Tirol: 4 Tage mit Skipass")) == ["ski"]
+    assert tip_types(_tip("Gutschein für irgendwas")) == []
+
+
+def test_travel_type_filter():
+    search = Search(date_from="2027-07-01", date_to="2027-08-31", travel_types=["stadt"])
+    assert not fits_search(_pkg(), search)
+    assert fits_search(_pkg(location="Italien, Rom"), search)
+    tips = [_tip("3 Tage Rom mit Flug"), _tip("8 Tage Kreta am Strand")]
+    assert [t.title for t in engine.select_tips(tips, ["stadt"])] == ["3 Tage Rom mit Flug"]
+    assert len(engine.select_tips(tips, [])) == 2
+
+
+def test_mega_deals_ignore_the_filters():
+    cheap = _tip("Zypern: 8 Tage im Top-Apartment & Flug nur 203 €", price=203)
+    assert cheap.days == 8 and cheap.price_per_day == 25.38
+    assert mega_reason(cheap, 40, 40) == "25 € pro Tag"
+    assert mega_reason(_tip("Mykonos-Schnapper: 8 Tage nur 419 €", price=419), 40, 40) == "Schnapper"
+    assert mega_reason(_tip("Mykonos-Schnapper: 8 Tage nur 419 €", price=419), 0, 0) is None  # switched off
+    assert mega_reason(_pkg(discount_percent=45), 40, 40) == "−45 %"
+    assert mega_reason(_pkg(price_per_person=280), 40, 40) == "35 € pro Tag"  # 7 nights = 8 days
+    assert mega_reason(_pkg(), 40, 40) is None
+    deals = engine.mega([_pkg(), _pkg(price_per_person=280)], [cheap, cheap], 40, 40)
+    assert [d[0].price_per_day for d in deals] == [25.38, 35.0]  # cheapest per day first, each once
+    as_dict = engine.mega_dict(*deals[1])
+    assert as_dict["kind"] == "offer" and as_dict["provider"] == "BILLA Reisen / PENNY Reisen" and as_dict["types"] == ["bade"]

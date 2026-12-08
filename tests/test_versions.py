@@ -29,3 +29,12 @@ def test_web_app_knows_every_provider():
     keys = set(re.findall(r'^PROVIDER_\w+ = "(\w+)"', const, re.M))
     shown = set(re.findall(r"(\w+): \"", re.search(r"const PROVIDERS = \{([^}]*)\}", app).group(1)))
     assert keys and keys == shown
+
+
+def test_every_screen_knows_the_travel_types():
+    const = (ROOT / "custom_components/urlaubsalarm/const.py").read_text(encoding="utf-8")
+    keys = re.findall(r'^    "(\w+)": "[^"]+",$', const.split("TRAVEL_TYPES = {")[1].split("}")[0], re.M)
+    for file in ("pwa/site/app.js", "custom_components/urlaubsalarm/frontend/urlaubsalarm-card.js"):
+        js = (ROOT / file).read_text(encoding="utf-8")
+        block = re.search(r"(?:TRAVEL_TYPES|TYPES) = \{([^}]*)\}", js).group(1)
+        assert re.findall(r"(\w+): \"", block) == keys, file

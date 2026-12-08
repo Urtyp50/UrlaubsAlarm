@@ -31,11 +31,14 @@ from urlaubsalarm.const import (  # noqa: E402
     BOARDS,
     DEFAULT_ADULTS,
     DEFAULT_AIRPORTS,
+    DEFAULT_MEGA_DISCOUNT,
+    DEFAULT_MEGA_PER_DAY,
     DEFAULT_NIGHTS,
     DEFAULT_PROVIDERS,
     PRICE_PER_PERSON,
     PRICE_TOTAL,
     PROVIDER_NAMES,
+    TRAVEL_TYPES,
     USER_AGENT,
 )
 from urlaubsalarm import engine  # noqa: E402
@@ -83,6 +86,9 @@ def defaults(today: date | None = None) -> dict[str, Any]:
         "price_limit": None,
         "price_mode": PRICE_PER_PERSON,
         "destinations": "",
+        "travel_types": [],
+        "mega_per_day": DEFAULT_MEGA_PER_DAY,
+        "mega_discount": DEFAULT_MEGA_DISCOUNT,
     }
 
 
@@ -124,6 +130,9 @@ def validate(raw: dict[str, Any], today: date | None = None) -> dict[str, Any]:
     opts["price_limit"] = round(limit, 2) if 0 < limit <= 100000 else None
     opts["price_mode"] = raw.get("price_mode") if raw.get("price_mode") in (PRICE_PER_PERSON, PRICE_TOTAL) else PRICE_PER_PERSON
     opts["destinations"] = str(raw.get("destinations") or "")[:300]
+    opts["travel_types"] = [t for t in raw.get("travel_types") or [] if t in TRAVEL_TYPES]
+    opts["mega_per_day"] = _int(raw.get("mega_per_day", DEFAULT_MEGA_PER_DAY), 0, 500, DEFAULT_MEGA_PER_DAY)
+    opts["mega_discount"] = _int(raw.get("mega_discount", DEFAULT_MEGA_DISCOUNT), 0, 90, DEFAULT_MEGA_DISCOUNT)
     return opts
 
 
@@ -143,7 +152,7 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
     mode = opts.get("price_mode") or PRICE_PER_PERSON
     destinations = split_list(opts.get("destinations"))
     errors: dict[str, str] = {}
-    kept, tips = [], []
+    kept, tips, mega = [], [], []
 
     if search.date_to < date.today().isoformat():
         errors["Suche"] = "Der Reisezeitraum liegt in der Vergangenheit."
@@ -159,8 +168,10 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
         finally:
             loop.close()
         errors = {engine.source_name(k): v for k, v in result.errors.items()}
-        kept = engine.select([o for found in result.offers.values() for o in found], search, limit, mode)
-        tips = result.tips or []
+        found = [o for offers in result.offers.values() for o in offers]
+        kept = engine.select(found, search, limit, mode)
+        tips = engine.select_tips(result.tips or [], search.travel_types)
+        mega = [engine.mega_dict(i, r) for i, r in engine.mega(found, result.tips or [], opts.get("mega_per_day"), opts.get("mega_discount"))]
 
     return {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -171,7 +182,10 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
             "airports": [AIRPORTS.get(a, a) for a in search.airports], "min_stars": search.min_stars,
             "boards": [BOARDS.get(b, b) for b in search.boards], "wifi": search.wifi, "beach": search.beach,
             "price_limit": limit, "price_mode": mode, "destinations": destinations,
+            "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
+            "mega_per_day": opts.get("mega_per_day"), "mega_discount": opts.get("mega_discount"),
         },
+        "mega": mega,
         "offers": [
             {**o.as_dict(), "provider": PROVIDER_NAMES.get(o.provider, o.provider), "match": is_match(o, destinations, limit, mode)}
             for o in kept

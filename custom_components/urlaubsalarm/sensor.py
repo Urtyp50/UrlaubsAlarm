@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import UrlaubsAlarmConfigEntry
-from .const import AIRPORTS, BOARDS, DOMAIN, PROVIDER_NAMES
+from .const import AIRPORTS, BOARDS, DOMAIN, PROVIDER_NAMES, TRAVEL_TYPES
 from .coordinator import UrlaubsAlarmCoordinator
 
 MAX_OFFERS_ATTR = 40
@@ -56,7 +56,7 @@ class OfferCountSensor(_Base):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "Angebote"
     # the full list is for the dashboard card only, keep it out of the database
-    _unrecorded_attributes = frozenset({"offers", "search"})
+    _unrecorded_attributes = frozenset({"offers", "search", "mega"})
 
     def __init__(self, coordinator: UrlaubsAlarmCoordinator) -> None:
         super().__init__(coordinator, "offers")
@@ -88,7 +88,11 @@ class OfferCountSensor(_Base):
                 "price_limit": self.coordinator.price_limit,
                 "price_mode": self.coordinator.price_mode,
                 "destinations": self.coordinator.destinations,
+                "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
+                "mega_per_day": self.coordinator.mega_per_day,
+                "mega_discount": self.coordinator.mega_discount,
             },
+            "mega": data.mega,
             "offers": [_offer(self.coordinator, o, matches) for o in data.offers[:MAX_OFFERS_ATTR]],
         }
 

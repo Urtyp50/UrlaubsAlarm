@@ -29,7 +29,15 @@
           "price_limit": "Price limit",
           "price_mode": "Price limit applies",
           "destinations": "Wished destinations (comma separated)",
-          "notify_entity": "Notify (empty = Home Assistant notification)"
+          "notify_entity": "Notify (empty = Home Assistant notification)",
+          "travel_types": "Travel type (empty = all)",
+          "mega_per_day": "Mega deal: at most per person and day",
+          "mega_discount": "Mega deal: at least discount"
+        },
+        "data_description": {
+          "travel_types": "Beach, city trip, culture & tour, long haul, wellness, winter & ski. Sorted by destination, hotel and the categories of urlaubstracker.at.",
+          "mega_per_day": "Mega deals show as banners (at most 3) and are announced once, whatever the travel type, price limit and destinations. 0 = off.",
+          "mega_discount": "Discount named by the provider, in percent. 0 = off."
         }
       }
     }
@@ -60,7 +68,15 @@
           "price_limit": "Price limit",
           "price_mode": "Price limit applies",
           "destinations": "Wished destinations (comma separated)",
-          "notify_entity": "Notify (empty = Home Assistant notification)"
+          "notify_entity": "Notify (empty = Home Assistant notification)",
+          "travel_types": "Travel type (empty = all)",
+          "mega_per_day": "Mega deal: at most per person and day",
+          "mega_discount": "Mega deal: at least discount"
+        },
+        "data_description": {
+          "travel_types": "Beach, city trip, culture & tour, long haul, wellness, winter & ski. Sorted by destination, hotel and the categories of urlaubstracker.at.",
+          "mega_per_day": "Mega deals show as banners (at most 3) and are announced once, whatever the travel type, price limit and destinations. 0 = off.",
+          "mega_discount": "Discount named by the provider, in percent. 0 = off."
         }
       }
     }

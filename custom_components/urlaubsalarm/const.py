@@ -18,12 +18,16 @@ CONF_MIN_STARS = "min_stars"
 CONF_BOARDS = "boards"
 CONF_WIFI = "wifi"
 CONF_BEACH = "beach"  # BEACH_ANY, BEACH_NEAR or BEACH_DIRECT
+CONF_TRAVEL_TYPES = "travel_types"  # keys of TRAVEL_TYPES, empty = any
 # --- alarm
 CONF_PRICE_LIMIT = "price_limit"
 CONF_PRICE_MODE = "price_mode"  # PRICE_PER_PERSON or PRICE_TOTAL
 CONF_DESTINATIONS = "destinations"  # wished destinations, comma separated ('Kreta, Rotes Meer')
 CONF_TIPS = "tips"  # urlaubstracker.at deal tips
 CONF_NOTIFY_ENTITY = "notify_entity"
+# --- mega deals: shown and announced whatever the filters say (0 = off)
+CONF_MEGA_PER_DAY = "mega_per_day"  # at most this price per person and day
+CONF_MEGA_DISCOUNT = "mega_discount"  # at least this discount in percent
 
 PROVIDER_BILLA = "billa"
 PROVIDER_RESTPLATZBOERSE = "restplatzboerse"
@@ -37,6 +41,15 @@ BEACH_ANY = ""
 BEACH_NEAR = "nah"
 BEACH_DIRECT = "direkt"
 BEACHES = {"egal": "egal", BEACH_NEAR: "am Strand oder in Strandnähe", BEACH_DIRECT: "direkte Strandlage"}
+
+TRAVEL_TYPES = {
+    "bade": "Badeurlaub",
+    "stadt": "Städtetrip",
+    "kultur": "Kultur & Rundreise",
+    "fern": "Fernreise",
+    "wellness": "Wellness",
+    "ski": "Winter & Ski",
+}
 
 PRICE_PER_PERSON = "per_person"
 PRICE_TOTAL = "total"
@@ -65,6 +78,9 @@ DEFAULT_ADULTS = 4
 DEFAULT_NIGHTS = 7
 DEFAULT_AIRPORTS = ["VIE"]
 DEFAULT_PRICE_MODE = PRICE_PER_PERSON
+DEFAULT_MEGA_PER_DAY = 40
+DEFAULT_MEGA_DISCOUNT = 40
+MEGA_BANNERS = 3  # at most this many mega deal banners at once
 
 UPDATE_INTERVAL = timedelta(hours=6)
 REQUEST_TIMEOUT = 60
@@ -77,6 +93,7 @@ USER_AGENT = (
 
 EVENT_NEW_OFFER = f"{DOMAIN}_new_offer"
 EVENT_NEW_TIP = f"{DOMAIN}_new_tip"
+EVENT_MEGA_DEAL = f"{DOMAIN}_mega_deal"
 SERVICE_REFRESH = "refresh"
 
 STATIC_URL = "/urlaubsalarm_static"
