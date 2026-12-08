@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.7.2";
+const VERSION = "0.7.3";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
@@ -35,6 +35,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     this._showTips = false;
     this._sig = "";
     this._megaType = "";
+    this._megaAll = false;
     let tab = "pauschal";
     try { tab = localStorage.getItem("ua_tab") || tab; } catch { /* no storage */ }
     this._tab = KINDS[tab] ? tab : "pauschal";
@@ -186,12 +187,17 @@ class UrlaubsAlarmCard extends HTMLElement {
     }).join("")}</div>`;
   }
 
-  /* mega deals: whatever the filters, at most 3 banners, chosen by travel type */
+  /* mega deals: whatever the filters, 3 banners by travel type; the rest folds out */
   _megaHtml(list) {
     if (!list.length) return "";
     const present = Object.keys(TYPES).filter((t) => list.some((m) => (m.types || []).includes(t)));
     if (this._megaType && !present.includes(this._megaType)) this._megaType = "";
-    const shown = list.filter((m) => !this._megaType || (m.types || []).includes(this._megaType)).slice(0, MEGA_BANNERS);
+    const matching = list.filter((m) => !this._megaType || (m.types || []).includes(this._megaType));
+    const shown = this._megaAll ? matching : matching.slice(0, MEGA_BANNERS);
+    const hidden = matching.length - MEGA_BANNERS;
+    const more = hidden > 0
+      ? `<button class="more" id="megamore">${this._megaAll ? "▴ weniger anzeigen" : `▾ ${hidden} weitere${hidden === 1 ? "r" : ""} Mega-Deal${hidden === 1 ? "" : "s"}`}</button>`
+      : "";
     const chips = present.length > 1
       ? `<div class="mtypes">${["", ...present].map((t) => `<button class="mt ${t === this._megaType ? "on" : ""}" data-mt="${t}">${t ? esc(TYPES[t]) : "Alle"}</button>`).join("")}</div>`
       : "";
@@ -207,7 +213,7 @@ class UrlaubsAlarmCard extends HTMLElement {
           <em>${what}</em></span>
         <span class="why">${esc(m.reason)}</span></a>`;
     };
-    return `<div class="sec"><div class="lbl">Mega-Deals <span>unabhängig von deinen Filtern</span></div>${chips}${shown.map(banner).join("")}</div>`;
+    return `<div class="sec"><div class="lbl">Mega-Deals <span>unabhängig von deinen Filtern</span></div>${chips}${shown.map(banner).join("")}${more}</div>`;
   }
 
   _tipHtml(t) {
@@ -270,7 +276,8 @@ class UrlaubsAlarmCard extends HTMLElement {
       ${body}</ha-card>`;
     this.shadowRoot.getElementById("sort")?.addEventListener("change", (e) => { this._sort = e.target.value; this._render(); });
     this.shadowRoot.getElementById("only")?.addEventListener("click", () => { this._onlyMatches = !this._onlyMatches; this._render(); });
-    this.shadowRoot.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { this._megaType = b.dataset.mt; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { this._megaType = b.dataset.mt; this._megaAll = false; this._render(); }));
+    this.shadowRoot.getElementById("megamore")?.addEventListener("click", () => { this._megaAll = !this._megaAll; this._render(); });
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       this._tab = b.dataset.tab;
       try { localStorage.setItem("ua_tab", this._tab); } catch { /* no storage */ }
@@ -308,6 +315,8 @@ const CSS = `
   .mt { height:30px; border:1px solid var(--line); border-radius:14px; background:var(--bg2); color:var(--muted); font:inherit;
         font-size:.75rem; padding:0 12px; cursor:pointer; }
   .mt.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
+  .more { display:block; width:100%; height:34px; margin-top:6px; border:1px dashed rgba(230,81,0,.45); border-radius:12px; background:transparent;
+          color:var(--ua); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; }
   .promo { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; margin-top:6px;
            background:linear-gradient(90deg, rgba(230,81,0,.22), rgba(230,81,0,.08)); border:1px solid rgba(230,81,0,.45); }
   .fire { font-size:24px; flex:0 0 auto; }
