@@ -44,16 +44,18 @@ def _settings_path() -> Path:
 
 def load_settings() -> dict[str, Any]:
     try:
-        return search.validate(json.loads(_settings_path().read_text(encoding="utf-8")))
+        raw = json.loads(_settings_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return search.defaults()
+    return search.validate(search.with_new_providers(raw))
 
 
 def save_settings(raw: dict[str, Any]) -> dict[str, Any]:
     opts = search.validate(raw)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = _settings_path().with_suffix(".tmp")
-    tmp.write_text(json.dumps(opts, ensure_ascii=False, indent=2), encoding="utf-8")
+    stored = {**opts, "known_providers": list(search.PROVIDER_NAMES)}  # new providers later start switched on
+    tmp.write_text(json.dumps(stored, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(_settings_path())
     return opts
 
@@ -129,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 _LOG.exception("Suche fehlgeschlagen")
                 return self._json({"error": str(err)}, 500)
         if path == "/api/health":
-            return self._json({"ok": True})
+            return self._json({"ok": True, "version": search.VERSION})
         file = (WEB_DIR / (path.lstrip("/") or "index.html")).resolve()
         if WEB_DIR not in file.parents and file != WEB_DIR or not file.is_file():
             return self._send(404, b"Nicht gefunden", "text/plain; charset=utf-8")
@@ -138,7 +140,10 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/manifest+json"
         if ctype.startswith("text/") or ctype.endswith(("javascript", "json")):
             ctype += "; charset=utf-8"
-        self._send(200, file.read_bytes(), ctype)
+        body = file.read_bytes()
+        if file.suffix == ".html":  # scripts carry the version, so an old copy in a cache (e.g. Cloudflare) is never used
+            body = body.replace(b"__VERSION__", search.VERSION.encode())
+        self._send(200, body, ctype)
 
     def do_POST(self) -> None:  # noqa: N802
         if self.path.split("?")[0] != "/api/settings":

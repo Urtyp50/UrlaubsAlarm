@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 import logging
@@ -31,8 +30,6 @@ from .const import (
     DOMAIN,
     EVENT_NEW_OFFER,
     EVENT_NEW_TIP,
-    MAX_PAGES,
-    PROVIDER_BILLA,
     PROVIDER_NAMES,
     REQUEST_TIMEOUT,
     STORAGE_KEY,
@@ -40,12 +37,10 @@ from .const import (
     UPDATE_INTERVAL,
     USER_AGENT,
 )
-from .models import Offer, Search, Tip, fits_search, is_match, split_list, tip_matches, within_limit
-from .sources import billa, urlaubstracker
+from . import engine
+from .models import Offer, Search, Tip, is_match, split_list, tip_matches
 
 _LOGGER = logging.getLogger(__name__)
-
-PAGE_SIZE = 60  # BILLA Reisen lists 60 hotels per page
 
 
 @dataclass
@@ -96,24 +91,17 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         self._cache = await self._store.async_load() or {}
 
     # ---------------------------------------------------------------- fetching
-    async def _get(self, url: str) -> str:
-        async with self._session.get(
-            url,
-            headers={"User-Agent": USER_AGENT, "Accept-Language": "de-AT,de;q=0.9"},
-            timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
-        ) as resp:
+    async def _fetch(self, url: str, *, json_body: dict | None = None, headers: dict | None = None) -> str:
+        """GET, or POST with a JSON body: the `fetch` of engine.run."""
+        all_headers = {"User-Agent": USER_AGENT, "Accept-Language": "de-AT,de;q=0.9", **(headers or {})}
+        timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
+        if json_body is None:
+            request = self._session.get(url, headers=all_headers, timeout=timeout)
+        else:
+            request = self._session.post(url, json=json_body, headers=all_headers, timeout=timeout)
+        async with request as resp:
             resp.raise_for_status()
             return await resp.text()
-
-    async def _search_billa(self, search: Search) -> list[Offer]:
-        offers: list[Offer] = []
-        for page in range(MAX_PAGES):
-            found = billa.parse(await self._get(billa.search_url(search, page)), search.adults)
-            offers += found
-            # cheapest first: stop when the page is not full or already beyond the price limit
-            if len(found) < PAGE_SIZE or (found and not within_limit(found[-1], self.price_limit, self.price_mode)):
-                break
-        return offers
 
     async def _async_update_data(self) -> UrlaubData:
         search = self.search
@@ -122,53 +110,35 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
             data.errors["search"] = "Der Reisezeitraum liegt in der Vergangenheit."
             return data
 
-        jobs: dict[str, Any] = {}
-        providers = self.opts.get(CONF_PROVIDERS, DEFAULT_PROVIDERS)
-        if PROVIDER_BILLA in providers:
-            jobs[PROVIDER_BILLA] = self._search_billa(search)
-        if self.opts.get(CONF_TIPS, True):
-            jobs[urlaubstracker.SOURCE] = self._get(urlaubstracker.URL)
-        results = await asyncio.gather(*jobs.values(), return_exceptions=True)
+        providers = [p for p in self.opts.get(CONF_PROVIDERS, DEFAULT_PROVIDERS) if p in engine.PROVIDERS]
+        tips = bool(self.opts.get(CONF_TIPS, True))
+        result = await engine.run(self._fetch, search, providers, tips, self.price_limit, self.price_mode)
+        if not result.offers and result.tips is None and result.errors:
+            raise UpdateFailed("; ".join(f"{engine.source_name(k)}: {v}" for k, v in result.errors.items()))
 
-        offers: dict[str, Offer] = {}
-        for name, result in zip(jobs, results):
-            if isinstance(result, Exception):
-                _LOGGER.warning("%s: %s", name, result)
-                data.errors[name] = str(result) or type(result).__name__
-                # keep the last good result of this source instead of showing nothing
-                cached = (self._cache.get("last") or {}).get(name) or []
-                if name == urlaubstracker.SOURCE:
-                    data.tips = [Tip(**t) for t in cached]
-                else:
-                    offers.update({o.id: o for o in (Offer(**c) for c in cached)})
-                continue
-            if name == urlaubstracker.SOURCE:
-                try:
-                    data.tips = urlaubstracker.parse(result)
-                except ValueError as err:
-                    data.errors[name] = str(err)
-                continue
-            offers.update({o.id: o for o in result})
+        # a provider that failed keeps its last result of the same search instead of showing nothing
+        key = repr(search)
+        last = self._cache.get("last") or {}
+        if last.get("key") != key:
+            last = {"key": key}
+        offers: list[Offer] = []
+        for name in providers:
+            if name in result.offers:
+                offers += result.offers[name]
+            else:
+                offers += [Offer(**c) for c in last.get(name) or []]
+        data.tips = result.tips if result.tips is not None else [Tip(**t) for t in last.get(engine.TIPS) or []]
+        data.errors = {engine.source_name(k): v for k, v in result.errors.items()}
 
-        if data.errors and len(data.errors) == len(jobs) and not offers and not data.tips:
-            raise UpdateFailed("; ".join(f"{k}: {v}" for k, v in data.errors.items()))
-
-        # only what was asked for and fits the price limit; cheapest first
-        data.offers = sorted(
-            (o for o in offers.values() if fits_search(o, search) and within_limit(o, self.price_limit, self.price_mode)),
-            key=lambda o: o.price_per_person,
-        )
+        data.offers = engine.select(offers, search, self.price_limit, self.price_mode)
         data.matches = [o.id for o in data.offers if self.is_match(o)]
         data.tip_matches = [t.id for t in data.tips if tip_matches(t, self.destinations)]
 
-        last = self._cache.setdefault("last", {})
-        for name in jobs:
-            if name in data.errors:
-                continue
-            if name == urlaubstracker.SOURCE:
-                last[name] = [t.as_dict() for t in data.tips]
-            else:
-                last[name] = [_stored(o) for o in data.offers if o.provider == name]
+        for name in result.offers:
+            last[name] = [_stored(o) for o in data.offers if o.provider == name]
+        if result.tips is not None:
+            last[engine.TIPS] = [{k: v for k, v in t.as_dict().items() if k != "id"} for t in result.tips]
+        self._cache["last"] = last
         await self._announce(data)
         await self._store.async_save(self._cache)
         return data

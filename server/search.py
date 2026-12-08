@@ -6,12 +6,13 @@ package __init__ (which needs Home Assistant).
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timezone
 from importlib.machinery import ModuleSpec
+import json
 import os
 import re
 import sys
-import time
 import types
 from typing import Any
 import urllib.request
@@ -32,18 +33,35 @@ from urlaubsalarm.const import (  # noqa: E402
     DEFAULT_AIRPORTS,
     DEFAULT_NIGHTS,
     DEFAULT_PROVIDERS,
-    MAX_PAGES,
     PRICE_PER_PERSON,
     PRICE_TOTAL,
-    PROVIDER_BILLA,
     PROVIDER_NAMES,
     USER_AGENT,
 )
-from urlaubsalarm.models import Search, fits_search, is_match, split_list, tip_matches, within_limit  # noqa: E402
-from urlaubsalarm.sources import billa, urlaubstracker  # noqa: E402
+from urlaubsalarm import engine  # noqa: E402
+from urlaubsalarm.models import Search, is_match, split_list, tip_matches  # noqa: E402
 
-PAGE_SIZE = 60
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _version() -> str:
+    try:
+        with open(os.path.join(PKG_DIR, "manifest.json"), encoding="utf-8") as f:
+            return json.load(f)["version"]
+    except (OSError, ValueError, KeyError):
+        return "?"
+
+
+VERSION = _version()
+
+
+def with_new_providers(saved: dict[str, Any]) -> dict[str, Any]:
+    """Saved settings from an older version: switch on the providers that came since."""
+    known = saved.get("known_providers") or ["billa"]  # 0.2.x knew only BILLA
+    if "providers" not in saved:
+        return saved
+    added = [p for p in DEFAULT_PROVIDERS if p not in known and p not in saved["providers"]]
+    return {**saved, "providers": list(saved["providers"]) + added}
 
 
 def defaults(today: date | None = None) -> dict[str, Any]:
@@ -109,8 +127,11 @@ def validate(raw: dict[str, Any], today: date | None = None) -> dict[str, Any]:
     return opts
 
 
-def _get(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "de-AT,de;q=0.9"})
+def _get(url: str, json_body: dict | None = None, headers: dict | None = None) -> str:
+    """GET, or POST with a JSON body."""
+    head = {"User-Agent": USER_AGENT, "Accept-Language": "de-AT,de;q=0.9", **(headers or {})}
+    data = json.dumps(json_body).encode() if json_body is not None else None
+    req = urllib.request.Request(url, data=data, headers=head, method="POST" if data else "GET")
     with urllib.request.urlopen(req, timeout=90) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
@@ -122,35 +143,24 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
     mode = opts.get("price_mode") or PRICE_PER_PERSON
     destinations = split_list(opts.get("destinations"))
     errors: dict[str, str] = {}
-    offers = []
+    kept, tips = [], []
 
     if search.date_to < date.today().isoformat():
         errors["Suche"] = "Der Reisezeitraum liegt in der Vergangenheit."
-    elif PROVIDER_BILLA in opts.get("providers", []):
-        try:
-            for page in range(MAX_PAGES):
-                found = billa.parse(get(billa.search_url(search, page)), search.adults)
-                offers += found
-                if len(found) < PAGE_SIZE or (found and not within_limit(found[-1], limit, mode)):
-                    break
-                time.sleep(pause)  # be gentle with the provider
-        except Exception as err:  # noqa: BLE001 - one failing provider must not stop the others
-            errors[PROVIDER_NAMES[PROVIDER_BILLA]] = str(err) or type(err).__name__
+    else:
+        async def fetch(url, *, json_body=None, headers=None):
+            return await asyncio.to_thread(get, url, json_body, headers)
 
-    tips = []
-    if opts.get("tips", True):
+        loop = asyncio.new_event_loop()  # own loop: the server thread has none, and none is left behind
         try:
-            tips = urlaubstracker.parse(get(urlaubstracker.URL))
-        except Exception as err:  # noqa: BLE001
-            errors["urlaubstracker.at"] = str(err) or type(err).__name__
-
-    seen = set()
-    kept = []
-    for o in sorted(offers, key=lambda o: o.price_per_person):
-        if o.id in seen or not fits_search(o, search) or not within_limit(o, limit, mode):
-            continue
-        seen.add(o.id)
-        kept.append(o)
+            result = loop.run_until_complete(
+                engine.run(fetch, search, opts.get("providers", []), bool(opts.get("tips", True)), limit, mode, pause)
+            )
+        finally:
+            loop.close()
+        errors = {engine.source_name(k): v for k, v in result.errors.items()}
+        kept = engine.select([o for found in result.offers.values() for o in found], search, limit, mode)
+        tips = result.tips or []
 
     return {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),

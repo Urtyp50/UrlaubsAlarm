@@ -10,52 +10,119 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
-    html, body { margin: 0; background: #0f1720; color: #eef; font-family: system-ui, -apple-system, sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 8px 24px; }
-    urlaubsalarm-card { --primary-color: #1e9bd7; --primary-text-color: #eef; --secondary-text-color: #9ab; --secondary-background-color: #17232f; }
-    #status { color: #9ab; text-align: center; font-size: .85em; padding: 8px; min-height: 1.2em; }
-    details { background: #17232f; border-radius: 12px; margin-bottom: 10px; }
-    summary { padding: 12px 14px; cursor: pointer; font-weight: 600; list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    summary::after { content: "⚙️"; float: right; }
-    form { padding: 0 14px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
-    form .full { grid-column: 1 / -1; }
-    label.f { display: flex; flex-direction: column; gap: 4px; font-size: .8em; color: #9ab; }
-    input, select { background: #0f1720; color: #eef; border: 1px solid #2a3a4a; border-radius: 8px; padding: 8px; font: inherit; font-size: 16px; }
-    fieldset { border: 1px solid #2a3a4a; border-radius: 8px; padding: 6px 8px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
-    legend { font-size: .8em; color: #9ab; padding: 0 4px; }
-    fieldset label { font-size: .9em; display: flex; align-items: center; gap: 4px; }
-    fieldset input { padding: 0; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    button.go { grid-column: 1 / -1; background: #1e9bd7; color: #fff; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 600; font-size: 16px; }
-    button.go:disabled { opacity: .6; }
+    /* the look of the Home Assistant cards of BierAlarm and SpritAlarm */
+    :root { --primary-text-color:#e1e1e1; --secondary-text-color:#9b9b9b; --divider-color:rgba(225,225,225,.12);
+            --secondary-background-color:#282828; --card-background-color:#1c1c1c; --page:#111111; --accent:#e65100;
+            --primary-color:#e65100; color-scheme:dark; }
+    @media (prefers-color-scheme: light) {
+      :root { --primary-text-color:#212121; --secondary-text-color:#727272; --divider-color:rgba(0,0,0,.12);
+              --secondary-background-color:#f2f2f2; --card-background-color:#ffffff; --page:#fafafa; color-scheme:light; }
+    }
+    html, body { margin:0; background:var(--page); color:var(--primary-text-color);
+                 font-family:Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust:100%; }
+    main { max-width:760px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 10px) 10px 24px; display:flex; flex-direction:column; gap:10px; }
+    .card { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:14px; overflow:hidden; }
+    summary { display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; list-style:none; }
+    summary::-webkit-details-marker { display:none; }
+    .ic { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+          background:rgba(230,81,0,.15); font-size:22px; }
+    .ttl { flex:1; min-width:0; }
+    .nmh { font-size:1.05rem; font-weight:600; line-height:1.25; }
+    .sb { font-size:.78rem; color:var(--secondary-text-color); }
+    .chev { color:var(--secondary-text-color); transition:transform .2s ease; font-size:1.1rem; }
+    details[open] .chev { transform:rotate(180deg); }
+    .sec { padding:12px 16px; border-top:1px solid var(--divider-color); }
+    .lbl { font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--secondary-text-color); margin-bottom:9px; }
+    .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+    .grid.three { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    label.f { display:flex; flex-direction:column; gap:4px; font-size:.74rem; color:var(--secondary-text-color); min-width:0; }
+    /* every field the same height and look, also in Safari */
+    input:not([type=checkbox]), select {
+      -webkit-appearance:none; appearance:none; box-sizing:border-box; width:100%; height:42px; margin:0;
+      border:1px solid var(--divider-color); border-radius:12px; background:var(--secondary-background-color);
+      color:var(--primary-text-color); font:inherit; font-size:16px; padding:0 12px; outline:0; min-width:0; }
+    input:focus, select:focus { border-color:var(--accent); }
+    input::placeholder { color:var(--secondary-text-color); }
+    input[type=number] { -moz-appearance:textfield; }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+    input[type=date] { display:flex; align-items:center; line-height:40px; }
+    input::-webkit-date-and-time-value { text-align:left; }
+    input::-webkit-datetime-edit, input::-webkit-datetime-edit-fields-wrapper { color:var(--primary-text-color); padding:0; }
+    select { padding-right:34px; background-repeat:no-repeat; background-position:right 12px center; background-size:12px;
+             background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239b9b9b' stroke-width='2'/%3E%3C/svg%3E"); }
+    /* choices as chips, like the beer modes of BierAlarm */
+    .chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px; }
+    .chip { position:relative; display:flex; align-items:center; justify-content:center; text-align:center; box-sizing:border-box;
+            min-height:42px; padding:6px 8px; border:1px solid var(--divider-color); border-radius:12px;
+            background:var(--secondary-background-color); color:var(--secondary-text-color); font-size:.82rem; cursor:pointer;
+            user-select:none; transition:all .2s ease; }
+    .chip input { position:absolute; opacity:0; pointer-events:none; }
+    .chip:has(input:checked) { color:var(--accent); border-color:var(--accent); background:rgba(230,81,0,.12); font-weight:600; }
+    .chip:has(input:focus-visible) { outline:2px solid var(--accent); }
+    .hint { font-size:.72rem; color:var(--secondary-text-color); margin-top:6px; }
+    button.go { display:block; width:100%; height:46px; border:0; border-radius:12px; background:var(--accent); color:#fff;
+                font:inherit; font-weight:600; font-size:16px; cursor:pointer; }
+    button.go:disabled { opacity:.6; }
+    #status { color:var(--secondary-text-color); text-align:center; font-size:.85rem; min-height:1.2em; }
+    #version { color:var(--secondary-text-color); opacity:.7; text-align:center; font-size:.72rem; padding-bottom:16px; }
+    #providers { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
+    @media (max-width:520px) { .chips { grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); } }
   </style>
 </head>
 <body>
   <main>
-    <details id="settings">
-      <summary>Suche einstellen</summary>
+    <details id="settings" class="card">
+      <summary>
+        <span class="ic">🧳</span>
+        <span class="ttl"><span class="nmh">Suche einstellen</span><br><span class="sb" id="summary">Reisende, Zeitraum, Filter und Preislimit</span></span>
+        <span class="chev">▾</span>
+      </summary>
       <form id="form">
-        <label class="f">Reisende (Erwachsene)<input type="number" name="adults" min="1" max="6" required></label>
-        <label class="f">Preislimit in €<input type="number" name="price_limit" min="0" step="10" placeholder="kein Limit"></label>
-        <label class="f">Frühester Abflug<input type="date" name="date_from" required></label>
-        <label class="f">Späteste Rückkehr<input type="date" name="date_to" required></label>
-        <label class="f">Nächte mindestens<input type="number" name="nights_min" min="1" max="28" required></label>
-        <label class="f">Nächte höchstens<input type="number" name="nights_max" min="1" max="28" required></label>
-        <label class="f">Preislimit gilt<select name="price_mode"><option value="per_person">pro Person</option><option value="total">für alle zusammen</option></select></label>
-        <label class="f">Mindestens Sterne<select name="min_stars"><option value="0">egal</option><option value="2">2★</option><option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select></label>
-        <fieldset class="full" id="airports"><legend>Abflughäfen</legend></fieldset>
-        <fieldset class="full" id="boards"><legend>Verpflegung (keine Auswahl = egal)</legend></fieldset>
-        <label class="f">Strand<select name="beach"><option value="egal">egal</option><option value="nah">am Strand oder in Strandnähe</option><option value="direkt">direkte Strandlage</option></select></label>
-        <fieldset><legend>Ausstattung</legend><label><input type="checkbox" name="wifi"> WLAN</label><label><input type="checkbox" name="tips"> Tipps</label></fieldset>
-        <label class="f full">Wunschziele (mit Komma getrennt, für den Alarm)<input type="text" name="destinations" placeholder="z. B. Kreta, Rotes Meer, Mallorca"></label>
-        <button class="go" type="submit">Suchen</button>
+        <div class="sec">
+          <div class="lbl">Reise</div>
+          <div class="grid three">
+            <label class="f">Erwachsene<input type="number" name="adults" min="1" max="6" inputmode="numeric" required></label>
+            <label class="f">Nächte mindestens<input type="number" name="nights_min" min="1" max="28" inputmode="numeric" required></label>
+            <label class="f">Nächte höchstens<input type="number" name="nights_max" min="1" max="28" inputmode="numeric" required></label>
+          </div>
+          <div class="grid" style="margin-top:10px">
+            <label class="f">Frühester Abflug<input type="date" name="date_from" required></label>
+            <label class="f">Späteste Rückkehr<input type="date" name="date_to" required></label>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="lbl">Preislimit</div>
+          <div class="grid">
+            <label class="f">Höchstens in €<input type="number" name="price_limit" min="0" step="10" inputmode="numeric" placeholder="kein Limit"></label>
+            <label class="f">Gilt<select name="price_mode"><option value="per_person">pro Person</option><option value="total">für alle zusammen</option></select></label>
+          </div>
+        </div>
+        <div class="sec"><div class="lbl">Anbieter</div><div class="chips" id="providers"></div></div>
+        <div class="sec"><div class="lbl">Abflughäfen</div><div class="chips" id="airports"></div></div>
+        <div class="sec">
+          <div class="lbl">Hotel</div>
+          <div class="grid">
+            <label class="f">Mindestens Sterne<select name="min_stars"><option value="0">egal</option><option value="2">2★</option><option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select></label>
+            <label class="f">Strand<select name="beach"><option value="egal">egal</option><option value="nah">am Strand oder nah</option><option value="direkt">direkte Strandlage</option></select></label>
+          </div>
+          <div class="chips" style="margin-top:10px">
+            <label class="chip"><input type="checkbox" name="wifi">WLAN</label>
+            <label class="chip"><input type="checkbox" name="tips">Tipps (urlaubstracker)</label>
+          </div>
+        </div>
+        <div class="sec"><div class="lbl">Verpflegung</div><div class="chips" id="boards"></div><div class="hint">Keine Auswahl = egal</div></div>
+        <div class="sec">
+          <div class="lbl">Alarm</div>
+          <label class="f">Wunschziele, mit Komma getrennt<input type="text" name="destinations" placeholder="z. B. Kreta, Rotes Meer, Mallorca"></label>
+        </div>
+        <div class="sec"><button class="go" type="submit">Suchen</button></div>
       </form>
     </details>
-    <urlaubsalarm-card id="card"></urlaubsalarm-card>
+    <div class="card"><urlaubsalarm-card id="card"></urlaubsalarm-card></div>
     <div id="status">Lädt …</div>
+    <div id="version"></div>
   </main>
-  <script src="urlaubsalarm-card.js"></script>
-  <script src="app.js"></script>
+  <script src="urlaubsalarm-card.js?v=__VERSION__"></script>
+  <script src="app.js?v=__VERSION__"></script>
 </body>
 </html>

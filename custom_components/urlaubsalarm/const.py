@@ -26,9 +26,11 @@ CONF_TIPS = "tips"  # urlaubstracker.at deal tips
 CONF_NOTIFY_ENTITY = "notify_entity"
 
 PROVIDER_BILLA = "billa"
+PROVIDER_RESTPLATZBOERSE = "restplatzboerse"
 
 PROVIDER_NAMES = {
     PROVIDER_BILLA: "BILLA Reisen / PENNY Reisen",
+    PROVIDER_RESTPLATZBOERSE: "restplatzbörse.at",
 }
 
 BEACH_ANY = ""
@@ -58,7 +60,7 @@ BOARDS = {
     "ai": "All inclusive",
 }
 
-DEFAULT_PROVIDERS = [PROVIDER_BILLA]
+DEFAULT_PROVIDERS = [PROVIDER_BILLA, PROVIDER_RESTPLATZBOERSE]
 DEFAULT_ADULTS = 4
 DEFAULT_NIGHTS = 7
 DEFAULT_AIRPORTS = ["VIE"]

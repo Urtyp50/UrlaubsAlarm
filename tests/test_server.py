@@ -34,11 +34,15 @@ def test_run_with_saved_pages():
     pages = {
         "billa": (FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
         "tracker": (FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"),
+        "rpb": (FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8"),
     }
     asked = []
 
-    def get(url):
+    def get(url, json_body=None, headers=None):
         asked.append(url)
+        if "flux.reisen" in url:
+            assert json_body["Adults"] == 4 and json_body["SortOrder"] == "Price"
+            return pages["rpb"]
         return pages["tracker"] if "urlaubstracker" in url else pages["billa"]
 
     opts = search.validate(
@@ -52,3 +56,14 @@ def test_run_with_saved_pages():
     assert data["errors"] == {}
     # the saved page is full (60), so the next pages are asked too, at most 3
     assert sum("billareisen" in u for u in asked) <= 3
+    names = {o["provider"] for o in data["offers"]}
+    assert names == {"BILLA Reisen / PENNY Reisen", "restplatzbörse.at"}
+
+
+def test_saved_settings_get_new_providers_once():
+    old = {"providers": ["billa"], "adults": 4}
+    assert search.with_new_providers(old)["providers"] == ["billa", "restplatzboerse"]
+    # switched off later on purpose: stays off
+    chosen = {"providers": ["billa"], "known_providers": ["billa", "restplatzboerse"]}
+    assert search.with_new_providers(chosen)["providers"] == ["billa"]
+    assert search.VERSION[0].isdigit()

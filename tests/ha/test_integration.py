@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.urlaubsalarm.const import DOMAIN, EVENT_NEW_OFFER
-from custom_components.urlaubsalarm.sources import urlaubstracker
+from custom_components.urlaubsalarm.sources import restplatzboerse, urlaubstracker
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -44,6 +44,7 @@ def mock_pages(aioclient_mock):
         "https://www.billareisen.at/Pauschalreisen/Angebote.html",
         text=(FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
     )
+    aioclient_mock.post(restplatzboerse.URL, text=(FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8"))
     aioclient_mock.get(urlaubstracker.URL, text=(FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"))
     return aioclient_mock
 
@@ -78,3 +79,16 @@ async def test_setup_sensors_and_alarm(hass: HomeAssistant, mock_pages) -> None:
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert len(events) == state.attributes["matches"]  # not announced twice
+
+
+async def test_old_entry_gets_restplatzboerse(hass: HomeAssistant, mock_pages) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={**OPTIONS, "beach": "direkt"}, version=1, minor_version=1)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 2
+    assert entry.options["providers"] == ["billa", "restplatzboerse"]
+    state = next(s for s in hass.states.async_all("sensor") if "offers" in s.attributes)
+    names = {o["provider"] for o in state.attributes["offers"]}
+    assert "restplatzbörse.at" in names
+    assert not state.attributes.get("errors")

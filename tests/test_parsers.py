@@ -4,7 +4,12 @@ from urllib.parse import parse_qs, urlparse
 
 from conftest import FIXTURES
 from urlaubsalarm.models import Offer, Search, Tip, fits_search, is_match, parse_date, parse_price, tip_matches, within_limit
-from urlaubsalarm.sources import billa, urlaubstracker
+import json
+
+import pytest
+
+from urlaubsalarm.models import board_code
+from urlaubsalarm.sources import billa, restplatzboerse, urlaubstracker
 
 SEARCH = Search(
     date_from="2027-07-01", date_to="2027-08-31", adults=4, nights_min=7, nights_max=7,
@@ -64,6 +69,53 @@ def test_billa_page_without_results_list_is_an_error():
 
 def test_billa_empty_result_is_fine():
     assert billa.parse('<div class="ITS_MOD_hotellist"></div>', 4) == []
+
+
+RPB_SEARCH = Search(
+    date_from="2027-07-01", date_to="2027-08-31", adults=4, nights_min=7, nights_max=7,
+    airports=["VIE", "GRZ"], min_stars=4, boards=["hp"], wifi=True, beach="direkt",
+)
+
+
+def _rpb():
+    return restplatzboerse.parse(json.loads((FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8")), RPB_SEARCH)
+
+
+def test_restplatzboerse_request_carries_every_filter():
+    body = restplatzboerse.request_body(Search(**{**RPB_SEARCH.__dict__, "boards": ["ai", "hp"]}))
+    assert body["Adults"] == 4 and body["Children"] == []
+    assert (body["MinDuration"], body["MaxDuration"]) == (7, 7)
+    assert (body["StartDate"], body["EndDate"]) == ("2027-07-01", "2027-08-31")
+    assert body["DepartureAirport"] == ["VIE", "GRZ"] and body["SortOrder"] == "Price"
+    assert body["HotelCategory"] == 4 and body["BoardTypes"] == ["HalfBoard"]  # the lowest wished board
+    assert body["HotelAttributes"] == ["free_wlan", "direct_beach_access"] and body["RegionGroups"]
+    plain = restplatzboerse.request_body(Search(date_from="2027-07-01", date_to="2027-08-31"))
+    assert not {"HotelCategory", "BoardTypes", "HotelAttributes"} & plain.keys()
+    assert restplatzboerse.page_url(1) == restplatzboerse.URL and restplatzboerse.page_url(2).endswith("?page=2")
+
+
+def test_restplatzboerse_offers():
+    offers, more = _rpb()
+    assert more and len(offers) == 50
+    first = min(offers, key=lambda o: o.price_per_person)
+    assert first.hotel.startswith("Club Aqua Plaza") and first.price_total == pytest.approx(2408, abs=1)
+    assert first.adults == 4 and first.nights == 7 and first.start_date >= "2027-07-01"
+    assert first.url.startswith("https://www.restplatzboerse.at/") and "adult=4" in first.url
+    assert all(o.provider == "restplatzboerse" and o.stars >= 4 for o in offers)
+    assert all(board_code(o.board) in ("hp", "vp", "ai") for o in offers)
+    assert all(o.wifi and o.beach == "direkt" for o in offers)
+
+
+def test_restplatzboerse_unexpected_answer_is_an_error():
+    with pytest.raises(ValueError):
+        restplatzboerse.parse({"error": "Missing search parameters!"}, RPB_SEARCH)
+    assert restplatzboerse.parse({"Offers": []}, RPB_SEARCH) == ([], False)
+
+
+def test_board_codes():
+    assert board_code("Alles Inklusive") == "ai" and board_code("All inclusive plus") == "ai"
+    assert board_code("Halbpension") == "hp" and board_code("Vollpension") == "vp"
+    assert board_code("Frühstück") == "fs" and board_code(None) is None
 
 
 def test_urlaubstracker_tips():

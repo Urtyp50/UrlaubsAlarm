@@ -162,6 +162,20 @@ def within_limit(offer: Offer, limit: float | None, mode: str) -> bool:
     return price <= limit
 
 
+def board_code(board: str | None) -> str | None:
+    """'Halbpension Plus' -> 'hp', 'Alles Inklusive' -> 'ai', 'Ohne Verpflegung' -> None."""
+    text = fold(board or "")
+    if "inklusiv" in text or "inclusive" in text:
+        return "ai"
+    if "vollpension" in text:
+        return "vp"
+    if "halbpension" in text:
+        return "hp"
+    if "fruhstuck" in text:
+        return "fs"
+    return None
+
+
 def fits_search(offer: Offer, search: Search) -> bool:
     """Check again what the provider's filter should already have done: only what was asked for."""
     if search.min_stars and (offer.stars or 0) < search.min_stars:
@@ -171,6 +185,8 @@ def fits_search(offer: Offer, search: Search) -> bool:
     if search.beach == "direkt" and offer.beach != "direkt":
         return False
     if search.beach == "nah" and offer.beach is None:
+        return False
+    if search.boards and board_code(offer.board) not in search.boards:
         return False
     if offer.nights and not (search.nights_min <= offer.nights <= search.nights_max):
         return False

@@ -1,5 +1,5 @@
 /* UrlaubsAlarm service worker: the app works offline with the last loaded offers. */
-const VERSION = "urlaubsalarm-0.2.1";  // same number as the integration
+const VERSION = "urlaubsalarm-0.3.0";  // same number as the integration
 const SHELL = ["./", "index.html", "app.js", "urlaubsalarm-card.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request)));
+  event.respondWith(caches.match(event.request, { ignoreSearch: true }).then((hit) => hit || fetch(event.request)));
 });
 
 self.addEventListener("notificationclick", (event) => {

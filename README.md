@@ -15,11 +15,11 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 | Quelle | Was gelesen wird | Stand |
 |---|---|---|
 | BILLA Reisen / PENNY Reisen | Die Suche „Flug + Hotel“ von billareisen.at (penny-reisen.at leitet dorthin weiter), mit allen Filtern, nach Preis sortiert | ✅ |
+| restplatzbörse.at | Die Pauschalreise-Suche von restplatzbörse.at über alle Reiseziele der Seite, günstigstes Angebot je Hotel, mit allen Filtern | ✅ |
 | urlaubstracker.at | Deal-Tipps aus dem RSS-Feed. Das sind **Hinweise, keine buchbaren Angebote** für deine Suche. | ✅ |
 | HOFER REISEN | Suche läuft über eine eigene Schnittstelle | geplant |
 | Lidl Reisen | Suche über eine GraphQL-Schnittstelle | geplant |
 | TUI | Suche über eine eigene Schnittstelle | geplant |
-| restplatzbörse.at | Suche über eine eigene Schnittstelle | geplant |
 
 **Nur buchbar:** Übernommen wird ein Angebot nur, wenn die Suche des Anbieters es für genau deine Angaben mit Preis liefert. Danach prüft UrlaubsAlarm selbst noch einmal Sterne, WLAN, Strand, Dauer und Zeitraum. Startseiten-Teaser („z. B. 2 Erwachsene …“) werden nie übernommen. Der Preis ist der Stand der letzten Suche und wird beim Buchen beim Anbieter bestätigt.
 
@@ -39,11 +39,13 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 - `sensor.urlaubsalarm_angebote`: Anzahl buchbarer Angebote, mit Liste (Hotel, Ort, Sterne, Verpflegung, Abflug, Termin, Preis p. P. und gesamt, Link)
 - `sensor.urlaubsalarm_bester_preis_pro_person` und `sensor.urlaubsalarm_bester_gesamtpreis`
 - `sensor.urlaubsalarm_tipps`: Tipps von urlaubstracker.at
-- Dashboard-Karte `custom:urlaubsalarm-card` (wird automatisch geladen), sortierbar nach Preis, Bewertung, Sternen oder Abreise
+- Dashboard-Karte `custom:urlaubsalarm-card` (siehe unten)
 - Events `urlaubsalarm_new_offer` und `urlaubsalarm_new_tip` für eigene Automationen
 - Aktion `urlaubsalarm.refresh`: sofort neu suchen
 
-Gesucht wird alle 6 Stunden. Bei BILLA Reisen werden höchstens 3 Seiten (180 Hotels, günstigste zuerst) gelesen.
+Gesucht wird alle 6 Stunden, bei allen gewählten Anbietern gleichzeitig. Je Anbieter werden höchstens 3 Seiten gelesen (BILLA Reisen 180, restplatzbörse.at 150 Hotels, günstigste zuerst).
+
+Bei restplatzbörse.at wirkt der Verpflegungs-Filter als „mindestens“ (z. B. Halbpension oder besser); UrlaubsAlarm behält danach nur die Verpflegungen, die du angehakt hast. Wer von 0.2.x aktualisiert, bekommt restplatzbörse.at automatisch dazugeschaltet; abwählen kannst du es in den Optionen.
 
 ## Installation
 
@@ -51,15 +53,27 @@ Gesucht wird alle 6 Stunden. Bei BILLA Reisen werden höchstens 3 Seiten (180 Ho
 2. UrlaubsAlarm installieren, Home Assistant neu starten
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **UrlaubsAlarm**
 
+## Dashboard-Karte
+
+Die Karte `custom:urlaubsalarm-card` kommt mit der Integration über HACS mit, es muss keine Ressource eingetragen werden. Sie findet ihre Sensoren selbst und steht auch in der Kartenauswahl des Dashboards („UrlaubsAlarm“):
+
+```yaml
+type: custom:urlaubsalarm-card
+```
+
+Sie zeigt deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
+
 ## Web-App fürs Handy (Docker auf der Synology)
 
-Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele und Tipps. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
+Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Anbieter, Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele und Tipps. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
 
 1. Synology: **Container Manager → Projekt → Erstellen**, Name `urlaubsalarm`, Quelle „docker-compose.yml erstellen“, Inhalt von [`docker-compose.yml`](docker-compose.yml) einfügen
 2. Solange das Repository privat ist: bei `GITHUB_TOKEN` einen GitHub-Token mit Lesezugriff auf das Repository eintragen (GitHub → Settings → Developer settings → Fine-grained tokens → Repository access: UrlaubsAlarm, Permissions: Contents *Read-only*)
 3. Im Browser **http://&lt;NAS-IP&gt;:18766** öffnen und „Zum Home-Bildschirm“ wählen
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.2.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
+
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.3.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 
@@ -70,4 +84,4 @@ python -m pytest -q                                   # Leser, Server-Suche (ohn
 DATA_DIR=/tmp/ua WEB_DIR=pwa/site python server/app.py  # Server lokal auf Port 8080 (Karte vorher nach pwa/site kopieren)
 ```
 
-Neue Quelle: Leser in `custom_components/urlaubsalarm/sources/` (Seite → `Offer`-Liste, ohne Home Assistant), gespeicherte Seite in `tests/fixtures/`, Test in `tests/test_parsers.py`, dann im Coordinator und in `server/search.py` eintragen.
+Neue Quelle: Leser in `custom_components/urlaubsalarm/sources/` (Seite → `Offer`-Liste, ohne Home Assistant), gespeicherte Seite in `tests/fixtures/`, Test in `tests/test_parsers.py`, dann in `engine.py` (`PROVIDERS`), `const.py` und in `pwa/site/app.js` (`PROVIDERS`) eintragen. Home Assistant und die Web-App nutzen dieselbe Suche (`engine.py`).

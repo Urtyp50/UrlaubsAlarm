@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
@@ -128,71 +128,109 @@ class UrlaubsAlarmCard extends HTMLElement {
     if (!this._data) return;
     const d = this._data;
     let body;
+    let pill = "";
+    let sub = "Buchbare Pauschalreisen";
     if (d.missing) {
-      body = `<p class="empty">UrlaubsAlarm ist noch nicht eingerichtet (Einstellungen → Geräte & Dienste → Integration hinzufügen).</p>`;
+      body = `<p class="empty sec">UrlaubsAlarm ist noch nicht eingerichtet (Einstellungen → Geräte & Dienste → Integration hinzufügen).</p>`;
     } else {
       const offers = this._offers();
       const errors = Object.entries(d.errors || {});
       const matches = (d.offers || []).filter((o) => o.match).length;
+      const best = (d.offers || []).length ? Math.min(...d.offers.map((o) => o.price_per_person)) : null;
+      pill = matches ? `<span class="pill alarm"><span class="dot"></span>${matches} Alarm${matches > 1 ? "e" : ""}</span>`
+        : `<span class="pill ${(d.offers || []).length ? "ok" : "idle"}"><span class="dot"></span>${(d.offers || []).length} Angebote</span>`;
+      sub = this._searchLine(d.search);
       body = `
-        <div class="search">${esc(this._searchLine(d.search))}</div>
-        ${errors.length ? `<div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div>` : ""}
-        <div class="bar">
-          <select id="sort">
-            <option value="price" ${this._sort === "price" ? "selected" : ""}>günstigste zuerst</option>
-            <option value="rating" ${this._sort === "rating" ? "selected" : ""}>beste Bewertung</option>
-            <option value="stars" ${this._sort === "stars" ? "selected" : ""}>meiste Sterne</option>
-            <option value="date" ${this._sort === "date" ? "selected" : ""}>früheste Abreise</option>
-          </select>
-          <label><input type="checkbox" id="only" ${this._onlyMatches ? "checked" : ""}> nur Alarme (${matches})</label>
-          <button id="tips" class="${this._showTips ? "on" : ""}">💡 Tipps (${(d.tips || []).length})</button>
+        ${errors.length ? `<div class="sec"><div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>` : ""}
+        <div class="sec">
+          <div class="big">
+            <div class="end k"><em>ab pro Person</em><b>${euro(best)}</b></div>
+            <div class="end"><em>Angebote</em><b>${(d.offers || []).length}</b></div>
+            <div class="end"><em>Tipps</em><b>${(d.tips || []).length}</b></div>
+          </div>
         </div>
-        ${this._showTips ? `<div class="tips">${(d.tips || []).map((t) => this._tipHtml(t)).join("") || `<p class="empty">Keine Tipps.</p>`}</div>` : ""}
-        <div class="list">${offers.map((o) => this._offerHtml(o)).join("") || `<p class="empty">Keine buchbaren Angebote für diese Suche.</p>`}</div>
-        <div class="foot">${(d.offers || []).length} Angebote${d.updated ? ` · Stand ${new Date(d.updated).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })}` : ""} · v${VERSION}</div>`;
+        <div class="sec">
+          <div class="bar">
+            <select id="sort">
+              <option value="price" ${this._sort === "price" ? "selected" : ""}>günstigste zuerst</option>
+              <option value="rating" ${this._sort === "rating" ? "selected" : ""}>beste Bewertung</option>
+              <option value="stars" ${this._sort === "stars" ? "selected" : ""}>meiste Sterne</option>
+              <option value="date" ${this._sort === "date" ? "selected" : ""}>früheste Abreise</option>
+            </select>
+            <button id="only" class="mode ${this._onlyMatches ? "on" : ""}">🔔 nur Alarme (${matches})</button>
+            <button id="tips" class="mode ${this._showTips ? "on" : ""}">💡 Tipps (${(d.tips || []).length})</button>
+          </div>
+          ${this._showTips ? `<div class="tips">${(d.tips || []).map((t) => this._tipHtml(t)).join("") || `<p class="empty">Keine Tipps.</p>`}</div>` : ""}
+          <div class="list">${offers.map((o) => this._offerHtml(o)).join("") || `<p class="empty">Keine buchbaren Angebote für diese Suche.</p>`}</div>
+          <div class="foot">${d.updated ? `Stand ${new Date(d.updated).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · ` : ""}v${VERSION}</div>
+        </div>`;
     }
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card><div class="wrap"><h2>🏝️ UrlaubsAlarm</h2>${body}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card>
+      <div class="hdr"><div class="ic">🏝️</div><div class="ttl"><div class="nmh">UrlaubsAlarm</div><div class="sb">${esc(sub)}</div></div>${pill}</div>
+      ${body}</ha-card>`;
     this.shadowRoot.getElementById("sort")?.addEventListener("change", (e) => { this._sort = e.target.value; this._render(); });
-    this.shadowRoot.getElementById("only")?.addEventListener("change", (e) => { this._onlyMatches = e.target.checked; this._render(); });
+    this.shadowRoot.getElementById("only")?.addEventListener("click", () => { this._onlyMatches = !this._onlyMatches; this._render(); });
     this.shadowRoot.getElementById("tips")?.addEventListener("click", () => { this._showTips = !this._showTips; this._render(); });
   }
 }
 
 const CSS = `
-  :host { --accent: var(--primary-color, #0a84ff); --fg: var(--primary-text-color, #eee); --muted: var(--secondary-text-color, #999);
-          --bg2: var(--secondary-background-color, rgba(127,127,127,.12)); }
-  :host { display: block; min-width: 0; }
-  ha-card { display: block; overflow: hidden; }
-  .wrap { padding: 12px 14px; color: var(--fg); font-family: var(--paper-font-body1_-_font-family, system-ui, sans-serif); }
-  h2 { margin: 0 0 4px; font-size: 1.25em; }
-  .search { color: var(--muted); font-size: .85em; margin-bottom: 8px; }
-  .err { background: rgba(255,152,0,.15); border-radius: 8px; padding: 6px 8px; font-size: .85em; margin-bottom: 8px; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9em; }
-  select, button { background: var(--bg2); color: var(--fg); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; }
-  button.on { background: var(--accent); color: #fff; }
-  .list, .tips { display: flex; flex-direction: column; gap: 8px; }
-  .tips { margin-bottom: 10px; }
-  a { color: inherit; text-decoration: none; }
-  .offer { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 8px; align-items: center; }
-  .offer.match { outline: 2px solid var(--accent); }
-  .offer img, .noimg { width: 92px; height: 70px; object-fit: cover; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2em; background: rgba(127,127,127,.2); }
-  .body { min-width: 0; overflow-wrap: anywhere; }
-  .hotel { font-weight: 600; }
-  .stars { color: #f5b301; font-size: .85em; }
-  .loc, .when, .who { color: var(--muted); font-size: .8em; }
-  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
-  .badges span { font-size: .72em; background: rgba(127,127,127,.22); border-radius: 6px; padding: 1px 6px; }
-  .price { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
-  .price b { font-size: 1.25em; }
-  .price small, .total { color: var(--muted); font-size: .75em; }
-  .disc { background: #e53935; color: #fff; border-radius: 6px; padding: 0 5px; font-size: .75em; margin-bottom: 2px; }
-  .tip { background: var(--bg2); border-radius: 10px; padding: 8px; font-size: .9em; }
-  .tip.match { outline: 2px solid var(--accent); }
-  .tip small { color: var(--muted); }
-  .empty { color: var(--muted); }
-  .foot { color: var(--muted); font-size: .75em; margin-top: 10px; text-align: right; }
-  @media (max-width: 520px) { .offer { grid-template-columns: 70px minmax(0, 1fr); } .offer img, .noimg { width: 70px; height: 56px; }
-    .price { grid-column: 1 / -1; flex-direction: row; gap: 6px; align-items: baseline; justify-content: flex-end; } }
+  /* the look of the BierAlarm and SpritAlarm cards */
+  :host { display:block; min-width:0; --ua:#e65100; --fg:var(--primary-text-color, #e1e1e1); --muted:var(--secondary-text-color, #9b9b9b);
+          --bg2:var(--secondary-background-color, #282828); --line:var(--divider-color, rgba(225,225,225,.12)); }
+  ha-card { display:block; overflow:hidden; padding:0; color:var(--fg); }
+  .hdr { display:flex; align-items:center; gap:12px; padding:16px 16px 12px; }
+  .ic { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+        background:rgba(230,81,0,.15); font-size:22px; }
+  .ttl { flex:1; min-width:0; }
+  .nmh { font-size:1.05rem; font-weight:600; line-height:1.25; }
+  .sb { font-size:.78rem; color:var(--muted); overflow-wrap:anywhere; }
+  .pill { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:14px; font-size:.78rem; font-weight:600; white-space:nowrap; }
+  .dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .ok { color:#2e7d32; background:rgba(46,125,50,.14); }
+  .alarm { color:var(--ua); background:rgba(230,81,0,.15); }
+  .idle { color:var(--muted); background:var(--line); }
+  .sec { padding:12px 16px; border-top:1px solid var(--line); }
+  .big { display:flex; align-items:center; gap:6px; }
+  .end { flex:1; min-width:0; text-align:center; }
+  .end em { display:block; font-style:normal; font-size:.72rem; color:var(--muted); }
+  .end b { display:block; font-size:1.25rem; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; white-space:nowrap; }
+  .end.k b { color:var(--ua); }
+  .err { color:#ef6c00; background:rgba(239,108,0,.16); border-radius:12px; padding:8px 10px; font-size:.82rem; }
+  .bar { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap:6px; margin-bottom:10px; }
+  select, .mode { -webkit-appearance:none; appearance:none; box-sizing:border-box; height:38px; border:1px solid var(--line); border-radius:12px;
+          background:var(--bg2); color:var(--muted); font:inherit; font-size:.8rem; padding:0 10px; cursor:pointer; min-width:0;
+          white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:all .2s ease; }
+  select { color:var(--fg); padding-right:28px; background-repeat:no-repeat; background-position:right 10px center; background-size:10px;
+           background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239b9b9b' stroke-width='2'/%3E%3C/svg%3E"); }
+  .mode.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
+  .list, .tips { display:flex; flex-direction:column; gap:6px; }
+  .tips { margin-bottom:10px; }
+  a { color:inherit; text-decoration:none; }
+  .offer { display:grid; grid-template-columns:84px minmax(0, 1fr) auto; gap:10px; background:var(--bg2); border-radius:12px; padding:8px 10px 8px 8px;
+           align-items:center; border:1px solid transparent; }
+  .offer.match { border-color:var(--ua); background:rgba(230,81,0,.10); }
+  .offer img, .noimg { width:84px; height:64px; object-fit:cover; border-radius:9px; display:flex; align-items:center; justify-content:center;
+           font-size:1.8em; background:var(--line); }
+  .body { min-width:0; overflow-wrap:anywhere; }
+  .hotel { font-size:.9rem; font-weight:600; }
+  .stars { color:#f5b301; font-size:.8em; }
+  .loc, .when, .who { color:var(--muted); font-size:.72rem; }
+  .badges { display:flex; flex-wrap:wrap; gap:4px; margin:3px 0; }
+  .badges span { font-size:.66rem; font-weight:600; background:var(--line); color:var(--fg); border-radius:8px; padding:2px 7px; }
+  .price { text-align:right; display:flex; flex-direction:column; align-items:flex-end; }
+  .price b { font-size:1.05rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .offer.match .price b { color:var(--ua); }
+  .price small, .total { color:var(--muted); font-size:.7rem; font-variant-numeric:tabular-nums; }
+  .disc { background:#c62828; color:#fff; border-radius:8px; padding:1px 6px; font-size:.66rem; font-weight:700; margin-bottom:2px; }
+  .tip { background:var(--bg2); border-radius:12px; padding:9px 10px; font-size:.85rem; border:1px solid transparent; }
+  .tip.match { border-color:var(--ua); }
+  .tip small { color:var(--muted); }
+  .empty { color:var(--muted); font-size:.85rem; text-align:center; margin:10px 0; }
+  .foot { color:var(--muted); font-size:.72rem; margin-top:10px; text-align:center; }
+  @media (max-width:520px) { .offer { grid-template-columns:64px minmax(0, 1fr); } .offer img, .noimg { width:64px; height:52px; }
+    .price { grid-column:1 / -1; flex-direction:row; gap:6px; align-items:baseline; justify-content:flex-end; }
+    .bar { grid-template-columns:1fr 1fr; } .bar select { grid-column:1 / -1; } }
 `;
 
 if (!customElements.get("urlaubsalarm-card")) {

@@ -21,3 +21,11 @@ def test_translations_have_every_field():
         t = json.loads((base / f"translations/{lang}.json").read_text(encoding="utf-8"))
         assert t["config"]["step"]["user"]["data"].keys() == strings["config"]["step"]["user"]["data"].keys(), lang
         assert t["entity"]["sensor"].keys() == strings["entity"]["sensor"].keys(), lang
+
+
+def test_web_app_knows_every_provider():
+    const = (ROOT / "custom_components/urlaubsalarm/const.py").read_text(encoding="utf-8")
+    app = (ROOT / "pwa/site/app.js").read_text(encoding="utf-8")
+    keys = set(re.findall(r'^PROVIDER_\w+ = "(\w+)"', const, re.M))
+    shown = set(re.findall(r"(\w+): \"", re.search(r"const PROVIDERS = \{([^}]*)\}", app).group(1)))
+    assert keys and keys == shown

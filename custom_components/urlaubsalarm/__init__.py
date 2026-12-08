@@ -11,7 +11,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 
-from .const import DOMAIN, SERVICE_REFRESH, STATIC_URL
+from .const import CONF_PROVIDERS, DOMAIN, PROVIDER_RESTPLATZBOERSE, SERVICE_REFRESH, STATIC_URL
 from .coordinator import UrlaubsAlarmCoordinator
 
 PLATFORMS = [Platform.SENSOR]
@@ -28,6 +28,19 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             await entry.runtime_data.async_request_refresh()
 
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Older entries: switch on the providers that came since."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        options = dict(entry.options)
+        providers = list(options.get(CONF_PROVIDERS) or [])
+        if providers and PROVIDER_RESTPLATZBOERSE not in providers:
+            options[CONF_PROVIDERS] = [*providers, PROVIDER_RESTPLATZBOERSE]
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
     return True
 
 
