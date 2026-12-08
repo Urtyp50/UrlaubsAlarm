@@ -65,13 +65,14 @@ def tags(search: Search) -> list[str]:
     return found
 
 
-def search_url(search: Search, last_reference: str | None = None) -> str:
+def search_url(search: Search, last_reference: str | None = None, destination: str | None = None) -> str:
     args = [
         f'dateFrom:{json.dumps(search.date_from)}',
         f'dateTo:{json.dumps(search.date_to)}',
         f"minTravelDuration:{search.nights_min}",
         f"maxTravelDuration:{search.nights_max}",
         "dealType:ALL",
+        *([f"destination:{json.dumps(destination, ensure_ascii=False)}"] if destination else []),
         "category:UNKNOWN",
         f"resultLimit:{RESULT_LIMIT}",
         f"selectedFilter:{json.dumps(tags(search), ensure_ascii=False)}",

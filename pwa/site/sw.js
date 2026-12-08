@@ -1,5 +1,5 @@
 /* UrlaubsAlarm service worker: the app works offline with the last loaded offers. */
-const VERSION = "urlaubsalarm-0.7.4";  // same number as the integration
+const VERSION = "urlaubsalarm-0.8.0";  // same number as the integration
 const SHELL = ["./", "index.html", "app.js", "urlaubsalarm-card.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {

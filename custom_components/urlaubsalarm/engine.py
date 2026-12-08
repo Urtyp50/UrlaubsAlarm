@@ -30,6 +30,8 @@ from .const import (
     PROVIDER_TUI,
 )
 from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
+from .places import Place
+from . import places as wishes
 from .sources import billa, hofer, lidl, restplatzboerse, ryanair, urlaubstracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,23 +45,36 @@ class Result:
     offers: dict[str, list[Offer]] = field(default_factory=dict)  # per provider
     tips: list[Tip] | None = None
     errors: dict[str, str] = field(default_factory=dict)  # provider/source key -> message
+    places: list[dict] = field(default_factory=list)  # each wished destination: what it was resolved to
 
 
-async def _billa(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _billa(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float, places: list[Place] = ()) -> list[Offer]:
     offers: list[Offer] = []
+    first = ""
     for page in range(MAX_PAGES):
-        found = billa.parse(await fetch(billa.search_url(search, page)), search.adults)
+        raw = await fetch(billa.search_url(search, page))
+        first = first or raw
+        found = billa.parse(raw, search.adults)
         offers += found
         # cheapest first: stop when the page is not full or already beyond the price limit
         if len(found) < 60 or (found and not within_limit(found[-1], limit, mode)):
             break
         await asyncio.sleep(pause)
+    # wished destinations: the site's own destination list (on every search page) gives their ids
+    known = wishes.billa_destinations(first)
+    for place in places:
+        if did := wishes.billa_id(place, known):
+            await asyncio.sleep(pause)
+            try:
+                offers += billa.parse(await fetch(f"{billa.search_url(search)}&pdf={did}"), search.adults)
+            except Exception as err:  # noqa: BLE001 - a wished destination must not cost the general search
+                _LOGGER.debug("BILLA, Wunschziel %s: %s", place.wish, err)
     return offers
 
 
 async def _restplatzboerse(
     fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float,
-    operators: list[str] | None = None, provider: str = PROVIDER_RESTPLATZBOERSE,
+    operators: list[str] | None = None, provider: str = PROVIDER_RESTPLATZBOERSE, places: list[Place] = (),
 ) -> list[Offer]:
     offers: list[Offer] = []
     body = restplatzboerse.request_body(search, operators)
@@ -70,16 +85,35 @@ async def _restplatzboerse(
         if not more or (found and not within_limit(found[-1], limit, mode)):
             break
         await asyncio.sleep(pause)
+    for place in places:  # wished destinations: one page of the cheapest there
+        await asyncio.sleep(pause)
+        wish_body = {k: v for k, v in body.items() if k != "RegionGroups"}
+        wish_body[wishes.RPB_KEYS.get(place.kind, "RegionGroups")] = [place.rpb_id]
+        try:
+            raw = await fetch(restplatzboerse.page_url(1), json_body=wish_body, headers=restplatzboerse.HEADERS)
+            offers += restplatzboerse.parse(json.loads(raw), search, provider)[0]
+        except Exception as err:  # noqa: BLE001 - a wished destination must not cost the general search
+            _LOGGER.debug("%s, Wunschziel %s: %s", provider, place.wish, err)
     return offers
 
 
-async def _hofer(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _hofer(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float, places: list[Place] = ()) -> list[Offer]:
     # one request: the site gives the wanted number of hotels at once (later pages only add 10 each)
     raw = await fetch(hofer.URL, json_body=hofer.request_body(search), headers=hofer.HEADERS)
-    return hofer.parse(json.loads(raw), search)
+    offers = hofer.parse(json.loads(raw), search)
+    for place in places:  # wished destinations: HOFER's own code for the same place
+        await asyncio.sleep(pause)
+        try:
+            reference = wishes.hofer_reference(place, json.loads(await fetch(wishes.hofer_url(place), headers=hofer.HEADERS)))
+            if reference:
+                body = {**hofer.request_body(search, hofer.PAGE_SIZE), "destinationReference": reference}
+                offers += hofer.parse(json.loads(await fetch(hofer.URL, json_body=body, headers=hofer.HEADERS)), search)
+        except Exception as err:  # noqa: BLE001 - a wished destination must not cost the general search
+            _LOGGER.debug("HOFER, Wunschziel %s: %s", place.wish, err)
+    return offers
 
 
-async def _lidl(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _lidl(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float, places: list[Place] = ()) -> list[Offer]:
     offers: list[Offer] = []
     reference = None
     for _ in range(MAX_PAGES):
@@ -88,15 +122,22 @@ async def _lidl(fetch: Fetch, search: Search, limit: float | None, mode: str, pa
         if not reference or (found and not within_limit(found[-1], limit, mode)):
             break
         await asyncio.sleep(pause)
+    for place in places:  # wished destinations: Lidl searches free text, so only what is really there
+        await asyncio.sleep(pause)
+        try:
+            found, _ = lidl.parse(json.loads(await fetch(lidl.search_url(search, destination=place.name), headers=lidl.headers())), search)
+            offers += [o for o in found if wishes.in_place(o.location, o.hotel, place)]
+        except Exception as err:  # noqa: BLE001 - a wished destination must not cost the general search
+            _LOGGER.debug("Lidl, Wunschziel %s: %s", place.wish, err)
     return offers
 
 
-async def _tui(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _tui(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float, places: list[Place] = ()) -> list[Offer]:
     # tui.at blocks automated searches: TUI's packages from restplatzbörse.at, bookable there
-    return await _restplatzboerse(fetch, search, limit, mode, pause, restplatzboerse.TUI_OPERATORS, PROVIDER_TUI)
+    return await _restplatzboerse(fetch, search, limit, mode, pause, restplatzboerse.TUI_OPERATORS, PROVIDER_TUI, places)
 
 
-async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float, places: list[Place] = ()) -> list[Offer]:
     """Flight and hotel booked separately, priced as the whole trip.
 
     1. Ryanair: the cheapest return flight per destination for every traveller, from each chosen airport.
@@ -117,7 +158,9 @@ async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode:
             chosen[f["destination"]] = f
     offers: list[Offer] = []
     failed: list[Exception] = []
-    destinations = list(chosen.values())[:FLIGHT_HOTEL_DESTINATIONS]
+    # the cheapest destinations, and every destination airport near a wished destination
+    wished = [f for code, f in chosen.items() if any(p.near(*airports[code]) for p in places)]
+    destinations = wished + [f for f in list(chosen.values())[:FLIGHT_HOTEL_DESTINATIONS] if f not in wished]
     for f in destinations:
         await asyncio.sleep(pause)
         airport = airports[f["destination"]]
@@ -200,10 +243,11 @@ async def run(
     pause: float = 1.5,
 ) -> Result:
     """Ask every provider at the same time; one failing provider does not stop the others."""
-    jobs = {p: PROVIDERS[p](fetch, search, limit, mode, pause) for p in providers if p in PROVIDERS}
+    result = Result()
+    places = await resolve_places(fetch, search.destinations, result)
+    jobs = {p: PROVIDERS[p](fetch, search, limit, mode, pause, places=places) for p in providers if p in PROVIDERS}
     if tips:
         jobs[TIPS] = fetch(urlaubstracker.URL)
-    result = Result()
     for name, outcome in zip(jobs, await asyncio.gather(*jobs.values(), return_exceptions=True)):
         if isinstance(outcome, BaseException):
             _LOGGER.warning("%s: %s", name, outcome)
@@ -223,6 +267,36 @@ async def run(
             o for o in result.offers[PROVIDER_RESTPLATZBOERSE] if (o.url, o.price_total) not in tui
         ]
     return result
+
+
+async def resolve_places(fetch: Fetch, destinations: list[str], result: Result) -> list[Place]:
+    """Each wished destination once, with the destination search of restplatzbörse.at.
+
+    result.places tells the card what every wish became ('found': False when nothing fits).
+    """
+    places: list[Place] = []
+
+    async def one(wish: str) -> Place | None:
+        try:
+            return wishes.resolve(wish, json.loads(await fetch(wishes.rpb_url(wish))))
+        except Exception as err:  # noqa: BLE001 - a wish that cannot be resolved must not stop the search
+            _LOGGER.debug("Wunschziel %s: %s", wish, err)
+            return None
+
+    for wish in destinations:
+        if grouped := wishes.group(wish):  # 'Griechische Inseln': every island of the group
+            name, members = grouped
+            found = [p for p in [await one(m) for m in members] if p]
+            places += found
+            result.places.append({"wish": wish, "found": bool(found), "name": name, "detail": ", ".join(p.name for p in found)})
+            continue
+        place = await one(wish)
+        if place:
+            places.append(place)
+            result.places.append({"wish": wish, "found": True, "name": place.name, "detail": place.detail})
+        else:
+            result.places.append({"wish": wish, "found": False})
+    return places
 
 
 def select(offers: list[Offer], search: Search, limit: float | None, mode: str) -> list[Offer]:

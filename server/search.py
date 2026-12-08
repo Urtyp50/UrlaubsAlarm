@@ -44,6 +44,7 @@ from urlaubsalarm.const import (  # noqa: E402
     USER_AGENT,
 )
 from urlaubsalarm import engine  # noqa: E402
+from urlaubsalarm.places import alarm_names  # noqa: E402
 from urlaubsalarm.models import Search, is_match, split_list, tip_matches  # noqa: E402
 
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -158,7 +159,7 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
     mode = opts.get("price_mode") or PRICE_PER_PERSON
     destinations = split_list(opts.get("destinations"))
     errors: dict[str, str] = {}
-    kept, tips, mega = [], [], []
+    kept, tips, mega, places = [], [], [], []
 
     if search.date_to < date.today().isoformat():
         errors["Suche"] = "Der Reisezeitraum liegt in der Vergangenheit."
@@ -174,6 +175,7 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
         finally:
             loop.close()
         errors = {engine.source_name(k): v for k, v in result.errors.items()}
+        places = result.places
         found = [o for offers in result.offers.values() for o in offers]
         kept = engine.select(found, search, limit, mode)
         tips = engine.select_tips(result.tips or [], search.travel_types)
@@ -187,15 +189,15 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
             "nights_min": search.nights_min, "nights_max": search.nights_max,
             "airports": [AIRPORTS.get(a, a) for a in search.airports], "min_stars": search.min_stars,
             "boards": [BOARDS.get(b, b) for b in search.boards], "wifi": search.wifi, "beach": search.beach,
-            "price_limit": limit, "price_mode": mode, "destinations": destinations,
+            "price_limit": limit, "price_mode": mode, "destinations": destinations, "places": places,
             "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
             "mega_per_day": opts.get("mega_per_day"), "mega_discount": opts.get("mega_discount"),
             "luggage": search.luggage, "transfer": search.transfer,
         },
         "mega": mega,
         "offers": [
-            {**o.as_dict(), "provider": PROVIDER_NAMES.get(o.provider, o.provider), "match": is_match(o, destinations, limit, mode)}
+            {**o.as_dict(), "provider": PROVIDER_NAMES.get(o.provider, o.provider), "match": is_match(o, alarm_names(destinations), limit, mode)}
             for o in kept
         ],
-        "tips": [{**t.as_dict(), "match": tip_matches(t, destinations)} for t in tips],
+        "tips": [{**t.as_dict(), "match": tip_matches(t, alarm_names(destinations))} for t in tips],
     }

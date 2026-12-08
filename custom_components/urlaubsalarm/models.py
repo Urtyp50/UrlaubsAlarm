@@ -32,6 +32,8 @@ class Search:
     # Flug + Hotel: what comes on top of flight and hotel, so the price is the whole trip
     luggage: float = DEFAULT_LUGGAGE  # checked bag, € per person and flight (there, back)
     transfer: float = DEFAULT_TRANSFER  # airport - hotel and back, € for the whole group
+    # wished destinations ('Dubai', 'Glasgow (Schottland)'): searched there on top of the general search
+    destinations: list[str] = field(default_factory=list)
 
     @classmethod
     def from_options(cls, opts: dict, today: date | None = None) -> "Search":
@@ -53,6 +55,7 @@ class Search:
             travel_types=list(opts.get("travel_types") or []),
             luggage=_money(opts.get("luggage"), DEFAULT_LUGGAGE),
             transfer=_money(opts.get("transfer"), DEFAULT_TRANSFER),
+            destinations=split_list(opts.get("destinations")),
         )
 
 
@@ -210,7 +213,8 @@ def matches_destination(text: str, destinations: list[str]) -> bool:
     haystack = fold(text)
     words = re.compile(r"[\w-]+")
     return any(
-        all(w in haystack for w in words.findall(fold(wish))) for wish in destinations if wish.strip()
+        all(w in haystack for w in words.findall(fold(re.sub(r"\([^)]*\)", " ", wish))))
+        for wish in destinations if re.sub(r"\([^)]*\)", " ", wish).strip()
     )
 
 

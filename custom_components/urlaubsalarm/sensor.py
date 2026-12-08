@@ -88,6 +88,7 @@ class OfferCountSensor(_Base):
                 "price_limit": self.coordinator.price_limit,
                 "price_mode": self.coordinator.price_mode,
                 "destinations": self.coordinator.destinations,
+                "places": data.places,
                 "travel_types": [TRAVEL_TYPES.get(t, t) for t in search.travel_types],
                 "mega_per_day": self.coordinator.mega_per_day,
                 "mega_discount": self.coordinator.mega_discount,

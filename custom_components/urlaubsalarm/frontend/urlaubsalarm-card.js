@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.7.4";
+const VERSION = "0.8.0";
 
 /* for the quick filter: lower case, without accents ("Málaga" = "malaga") */
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").toLowerCase().trim();
@@ -110,6 +110,15 @@ class UrlaubsAlarmCard extends HTMLElement {
       .filter(([name]) => !q || (norm(name).includes(q) && norm(name) !== q))
       .sort((a, b) => (q ? Number(norm(b[0]).startsWith(q)) - Number(norm(a[0]).startsWith(q)) : 0) || b[1] - a[1] || a[0].localeCompare(b[0], "de"))
       .slice(0, 8);
+  }
+
+  /* what each wished destination was resolved to: 'Glasgow' is Glasgow in Scotland */
+  _placesHtml(places) {
+    if (!places || !places.length) return "";
+    const one = (p) => p.found
+      ? `<span class="pl" title="${esc(p.detail || "")}">📍 <b>${esc(p.name)}</b>${p.detail ? ` <em>${esc(p.detail)}</em>` : ""}</span>`
+      : `<span class="pl miss">📍 <b>${esc(p.wish)}</b> <em>nicht gefunden</em></span>`;
+    return `<div class="places"><span class="plh">Wunschziele, dort wird gezielt gesucht:</span>${places.map(one).join("")}</div>`;
   }
 
   _listHtml() {
@@ -278,6 +287,7 @@ class UrlaubsAlarmCard extends HTMLElement {
         ${this._megaHtml(d.mega || [])}
         ${errors.length ? `<div class="sec"><div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>` : ""}
         <div class="sec">
+          ${this._placesHtml((d.search || {}).places)}
           ${this._tabsHtml(all)}
           <div class="big">
             <div class="end k"><em>ab pro Person</em><b>${euro(best)}</b></div>
@@ -391,6 +401,11 @@ const CSS = `
   .mt.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
   .more { display:block; width:100%; height:34px; margin-top:6px; border:1px dashed rgba(230,81,0,.45); border-radius:12px; background:transparent;
           color:var(--ua); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; }
+  .places { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; font-size:.78rem; }
+  .plh { width:100%; color:var(--muted); font-size:.72rem; }
+  .pl { border:1px solid var(--line); border-radius:12px; padding:4px 9px; background:var(--bg2); }
+  .pl em { font-style:normal; color:var(--muted); }
+  .pl.miss { border-style:dashed; color:var(--muted); }
   .place { position:relative; margin-bottom:10px; }
   .place input { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:100%; height:38px; border:1px solid var(--line);
                  border-radius:12px; background:var(--bg2); color:inherit; font:inherit; font-size:.85rem; padding:0 12px; }

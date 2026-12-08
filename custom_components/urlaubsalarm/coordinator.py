@@ -43,6 +43,7 @@ from .const import (
     USER_AGENT,
 )
 from . import engine
+from .places import alarm_names
 from .models import Offer, Search, Tip, is_match, split_list, tip_matches
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ class UrlaubData:
     matches: list[str] = field(default_factory=list)
     tip_matches: list[str] = field(default_factory=list)
     mega: list[dict] = field(default_factory=list)  # engine.mega_dict, whatever the filters
+    places: list[dict] = field(default_factory=list)  # what each wished destination was resolved to
 
 
 class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
@@ -103,7 +105,7 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         return self._int_opt(CONF_MEGA_DISCOUNT, DEFAULT_MEGA_DISCOUNT)
 
     def is_match(self, offer: Offer) -> bool:
-        return is_match(offer, self.destinations, self.price_limit, self.price_mode)
+        return is_match(offer, alarm_names(self.destinations), self.price_limit, self.price_mode)
 
     async def async_load_cache(self) -> None:
         self._cache = await self._store.async_load() or {}
@@ -149,10 +151,11 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         data.tips = engine.select_tips(all_tips, search.travel_types)
         data.mega = [engine.mega_dict(i, r) for i, r in engine.mega(offers, all_tips, self.mega_per_day, self.mega_discount)]
         data.errors = {engine.source_name(k): v for k, v in result.errors.items()}
+        data.places = result.places
 
         data.offers = engine.select(offers, search, self.price_limit, self.price_mode)
         data.matches = [o.id for o in data.offers if self.is_match(o)]
-        data.tip_matches = [t.id for t in data.tips if tip_matches(t, self.destinations)]
+        data.tip_matches = [t.id for t in data.tips if tip_matches(t, alarm_names(self.destinations))]
 
         for name in result.offers:
             last[name] = [_stored(o) for o in result.offers[name]]  # unfiltered: the mega deals need them too
