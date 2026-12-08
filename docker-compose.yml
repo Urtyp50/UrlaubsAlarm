@@ -6,7 +6,7 @@
 # GITHUB_TOKEN: only while the repository is private (a token with read access to the repository).
 services:
   urlaubsalarm:
-    image: python:3.12-slim
+    image: python:3.14-slim
     container_name: urlaubsalarm
     restart: unless-stopped
     ports:
