@@ -141,7 +141,7 @@ def _normalize(user_input: dict[str, Any]) -> dict[str, Any]:
 
 class UrlaubsAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
-    MINOR_VERSION = 3  # 1.2: restplatzbörse.at, 1.3: HOFER REISEN and Lidl Reisen added to the providers
+    MINOR_VERSION = 4  # added to the providers: 1.2 restplatzbörse.at, 1.3 HOFER REISEN and Lidl Reisen, 1.4 TUI
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}

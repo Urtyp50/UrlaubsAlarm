@@ -19,7 +19,7 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 | urlaubstracker.at | Deal-Tipps aus dem RSS-Feed. Das sind **Hinweise, keine buchbaren Angebote** für deine Suche. | ✅ |
 | HOFER REISEN | Die Pauschalreise-Suche „Flug + Hotel“ von hofer-reisen.at, günstigstes Angebot je Hotel, mit allen Filtern (auch „direkt am Strand“) | ✅ |
 | Lidl Reisen | Die Pauschalreise-Suche von lidl-reisen.at, mit allen Filtern. Lidl nennt den Abflughafen erst bei der Buchung, und „direkt am Strand“ kennt Lidl nicht (nur „Strand“). | ✅ |
-| TUI | tui.at sperrt automatische Abfragen seiner Suche. Deshalb ist TUI nicht dabei. | – |
+| TUI | Die Pauschalreisen von TUI aus der Suche von restplatzbörse.at (nur Veranstalter TUI), mit allen Filtern. tui.at selbst sperrt automatische Abfragen, deshalb wird über restplatzbörse.at gebucht. | ✅ |
 
 **Nur buchbar:** Übernommen wird ein Angebot nur, wenn die Suche des Anbieters es für genau deine Angaben mit Preis liefert. Danach prüft UrlaubsAlarm selbst noch einmal Sterne, WLAN, Strand, Dauer und Zeitraum. Startseiten-Teaser („z. B. 2 Erwachsene …“) werden nie übernommen. Der Preis ist der Stand der letzten Suche und wird beim Buchen beim Anbieter bestätigt.
 
@@ -45,9 +45,9 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 - Events `urlaubsalarm_new_offer`, `urlaubsalarm_new_tip` und `urlaubsalarm_mega_deal` für eigene Automationen
 - Aktion `urlaubsalarm.refresh`: sofort neu suchen
 
-Gesucht wird alle 6 Stunden, bei allen gewählten Anbietern gleichzeitig. Je Anbieter werden höchstens 3 Seiten gelesen (BILLA Reisen 180, restplatzbörse.at 150 Hotels, günstigste zuerst).
+Gesucht wird alle 6 Stunden, bei allen gewählten Anbietern gleichzeitig. Je Anbieter werden höchstens 3 Seiten gelesen (BILLA Reisen 180, restplatzbörse.at und TUI je 150 Hotels, günstigste zuerst). Findet restplatzbörse.at dasselbe TUI-Angebot (gleiches Hotel, gleicher Termin, gleicher Preis), steht es nur einmal da, als TUI.
 
-Bei restplatzbörse.at wirkt der Verpflegungs-Filter als „mindestens“ (z. B. Halbpension oder besser); UrlaubsAlarm behält danach nur die Verpflegungen, die du angehakt hast. Wer von 0.2.x aktualisiert, bekommt restplatzbörse.at automatisch dazugeschaltet; abwählen kannst du es in den Optionen.
+Bei restplatzbörse.at und TUI wirkt der Verpflegungs-Filter als „mindestens“ (z. B. Halbpension oder besser); UrlaubsAlarm behält danach nur die Verpflegungen, die du angehakt hast. Wer von 0.2.x aktualisiert, bekommt restplatzbörse.at automatisch dazugeschaltet; abwählen kannst du es in den Optionen. Genauso kommt TUI ab 0.6.0 automatisch dazu.
 
 ## Installation
 
@@ -75,7 +75,7 @@ Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Su
 
 Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.5.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.6.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 

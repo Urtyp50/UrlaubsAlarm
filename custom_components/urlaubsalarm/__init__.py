@@ -11,7 +11,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 import homeassistant.helpers.config_validation as cv
 
-from .const import CONF_PROVIDERS, DOMAIN, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_RESTPLATZBOERSE, SERVICE_REFRESH, STATIC_URL
+from .const import CONF_PROVIDERS, DOMAIN, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_RESTPLATZBOERSE, PROVIDER_TUI, SERVICE_REFRESH, STATIC_URL
 from .coordinator import UrlaubsAlarmCoordinator
 
 PLATFORMS = [Platform.SENSOR]
@@ -35,7 +35,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Older entries: switch on the providers that came since."""
     if entry.version > 1:
         return False
-    added = {2: [PROVIDER_RESTPLATZBOERSE], 3: [PROVIDER_HOFER, PROVIDER_LIDL]}
+    added = {2: [PROVIDER_RESTPLATZBOERSE], 3: [PROVIDER_HOFER, PROVIDER_LIDL], 4: [PROVIDER_TUI]}
     for minor, new in added.items():
         if entry.minor_version >= minor:
             continue

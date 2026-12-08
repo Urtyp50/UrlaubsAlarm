@@ -7,7 +7,7 @@ const status = document.getElementById("status");
 const form = document.getElementById("form");
 const goButton = form.querySelector("button.go");
 const TRAVEL_TYPES = { bade: "Badeurlaub", stadt: "Städtetrip", kultur: "Kultur & Rundreise", fern: "Fernreise", wellness: "Wellness", ski: "Winter & Ski" };
-const PROVIDERS = { billa: "BILLA Reisen / PENNY Reisen", restplatzboerse: "restplatzbörse.at", hofer: "HOFER REISEN", lidl: "Lidl Reisen" };
+const PROVIDERS = { billa: "BILLA Reisen / PENNY Reisen", restplatzboerse: "restplatzbörse.at", hofer: "HOFER REISEN", lidl: "Lidl Reisen", tui: "TUI (über restplatzbörse.at)" };
 
 function boxes(id, items, name) {
   const set = document.getElementById(id);

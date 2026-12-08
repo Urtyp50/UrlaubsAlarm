@@ -33,12 +33,14 @@ PROVIDER_BILLA = "billa"
 PROVIDER_RESTPLATZBOERSE = "restplatzboerse"
 PROVIDER_HOFER = "hofer"
 PROVIDER_LIDL = "lidl"
+PROVIDER_TUI = "tui"  # read through restplatzbörse.at: tui.at blocks automated searches
 
 PROVIDER_NAMES = {
     PROVIDER_BILLA: "BILLA Reisen / PENNY Reisen",
     PROVIDER_RESTPLATZBOERSE: "restplatzbörse.at",
     PROVIDER_HOFER: "HOFER REISEN",
     PROVIDER_LIDL: "Lidl Reisen",
+    PROVIDER_TUI: "TUI (über restplatzbörse.at)",
 }
 
 BEACH_ANY = ""

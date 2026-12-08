@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import json
 import logging
 
-from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE
+from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE, PROVIDER_TUI
 from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
 from .sources import billa, hofer, lidl, restplatzboerse, urlaubstracker
 
@@ -43,12 +43,15 @@ async def _billa(fetch: Fetch, search: Search, limit: float | None, mode: str, p
     return offers
 
 
-async def _restplatzboerse(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+async def _restplatzboerse(
+    fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float,
+    operators: list[str] | None = None, provider: str = PROVIDER_RESTPLATZBOERSE,
+) -> list[Offer]:
     offers: list[Offer] = []
-    body = restplatzboerse.request_body(search)
+    body = restplatzboerse.request_body(search, operators)
     for page in range(1, MAX_PAGES + 1):
         raw = await fetch(restplatzboerse.page_url(page), json_body=body, headers=restplatzboerse.HEADERS)
-        found, more = restplatzboerse.parse(json.loads(raw), search)
+        found, more = restplatzboerse.parse(json.loads(raw), search, provider)
         offers += found
         if not more or (found and not within_limit(found[-1], limit, mode)):
             break
@@ -74,11 +77,17 @@ async def _lidl(fetch: Fetch, search: Search, limit: float | None, mode: str, pa
     return offers
 
 
+async def _tui(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+    # tui.at blocks automated searches: TUI's packages from restplatzbörse.at, bookable there
+    return await _restplatzboerse(fetch, search, limit, mode, pause, restplatzboerse.TUI_OPERATORS, PROVIDER_TUI)
+
+
 PROVIDERS = {
     PROVIDER_BILLA: _billa,
     PROVIDER_RESTPLATZBOERSE: _restplatzboerse,
     PROVIDER_HOFER: _hofer,
     PROVIDER_LIDL: _lidl,
+    PROVIDER_TUI: _tui,
 }
 
 
@@ -107,6 +116,13 @@ async def run(
                 result.errors[name] = str(err)
         else:
             result.offers[name] = outcome
+    # a TUI package that restplatzbörse.at found as well is shown once, as TUI
+    # (same link and price; another tour operator's offer for the same hotel and date stays)
+    tui = {(o.url, o.price_total) for o in result.offers.get(PROVIDER_TUI, [])}
+    if tui and PROVIDER_RESTPLATZBOERSE in result.offers:
+        result.offers[PROVIDER_RESTPLATZBOERSE] = [
+            o for o in result.offers[PROVIDER_RESTPLATZBOERSE] if (o.url, o.price_total) not in tui
+        ]
     return result
 
 

@@ -1,5 +1,6 @@
 """Readers against saved pages (Dec 2026): no network."""
 
+import asyncio
 from urllib.parse import parse_qs, urlparse
 
 from conftest import FIXTURES
@@ -105,6 +106,69 @@ def test_restplatzboerse_offers():
     assert all(o.provider == "restplatzboerse" and o.stars >= 4 for o in offers)
     assert all(board_code(o.board) in ("hp", "vp", "ai") for o in offers)
     assert all(o.wifi and o.beach == "direkt" for o in offers)
+
+
+TUI_SEARCH = Search(**{**RPB_SEARCH.__dict__, "beach": "nah"})
+
+
+def _tui():
+    data = json.loads((FIXTURES / "tui_suche.json").read_text(encoding="utf-8"))
+    return restplatzboerse.parse(data, TUI_SEARCH, "tui")
+
+
+def test_tui_asks_restplatzboerse_for_tui_only():
+    assert restplatzboerse.request_body(TUI_SEARCH, restplatzboerse.TUI_OPERATORS)["TourOperatorCodes"] == ["TUID", "XTUI"]
+    assert "TourOperatorCodes" not in restplatzboerse.request_body(TUI_SEARCH)
+
+
+def test_tui_offers():
+    offers, more = _tui()
+    assert not more and len(offers) == 39
+    assert all(o.provider == "tui" for o in offers)
+    # the site's board filter means "at least": the engine keeps only half board here
+    assert len(engine.select(offers, TUI_SEARCH, None, "per_person")) == 33
+    cheapest = min(offers, key=lambda o: o.price_total)
+    assert cheapest.hotel == "Sira Resort" and cheapest.price_total == 3668 and cheapest.adults == 4
+    assert cheapest.url.startswith("https://www.restplatzboerse.at/hotel/") and "adult=4" in cheapest.url
+    assert engine.source_name("tui") == "TUI (über restplatzbörse.at)"
+
+
+def test_tui_package_found_twice_is_shown_once():
+    tui_offers, _ = _tui()
+    same, other = tui_offers[0], tui_offers[1]
+    cheaper = Offer(**{**other.__dict__, "provider": "restplatzboerse", "price_per_person": other.price_per_person - 50})
+    general = [Offer(**{**same.__dict__, "provider": "restplatzboerse"}), cheaper]
+    asked = []
+
+    async def fetch(url, json_body=None, headers=None):
+        asked.append(json_body.get("TourOperatorCodes"))
+        offers = tui_offers if json_body.get("TourOperatorCodes") else general
+        return json.dumps({"Offers": [_raw(o) for o in offers]})
+
+    result = asyncio.run(engine.run(fetch, TUI_SEARCH, ["restplatzboerse", "tui"], False, None, "per_person", pause=0))
+    assert sorted(map(str, asked)) == ["None", "['TUID', 'XTUI']"]
+    assert len(result.offers["tui"]) == 39
+    # the same TUI package goes, another operator's cheaper offer for the same hotel stays
+    assert [o.price_total for o in result.offers["restplatzboerse"]] == [cheaper.price_total]
+
+
+def _raw(o: Offer) -> dict:
+    """An offer back in the site's format, for the engine test."""
+    hotel_url = o.url.split("restplatzboerse.at")[1].split("?")[0]
+    ddate = parse_qs(urlparse(o.url).query)["ddate"][0]
+    return {
+        "Hotel": {"Name": o.hotel, "URL": hotel_url, "Category": o.stars},
+        "Pricing": {"Total": {"Amount": o.price_total}},
+        "PackageOffer": {"StartDate": ddate, "EndDate": parse_qs(urlparse(o.url).query)["rdate"][0],
+                         "BetweenDeparturesDuration": o.nights, "Board": "HalfBoard",
+                         "Flight": {"OutboundFlight": {"AirportCode": "VIE"}}},
+        "PopularAttributes": ["W-Lan", "Strand"],
+    }
+
+
+def test_restplatzboerse_board_names():
+    assert restplatzboerse._board("SelfCatering") == "Selbstverpflegung"
+    assert restplatzboerse._board("AllInclusivePlus") == "All inclusive plus"
 
 
 def test_restplatzboerse_unexpected_answer_is_an_error():

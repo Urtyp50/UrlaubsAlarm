@@ -10,6 +10,7 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.urlaubsalarm.const import DOMAIN, EVENT_MEGA_DEAL, EVENT_NEW_OFFER
 from custom_components.urlaubsalarm.sources import hofer, lidl, restplatzboerse, urlaubstracker
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -44,7 +45,13 @@ def mock_pages(aioclient_mock):
         "https://www.billareisen.at/Pauschalreisen/Angebote.html",
         text=(FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
     )
-    aioclient_mock.post(restplatzboerse.URL, text=(FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8"))
+    rpb = (FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8")
+    tui = (FIXTURES / "tui_suche.json").read_text(encoding="utf-8")
+
+    async def rpb_or_tui(method, url, data):  # same address, TUI only with its tour operator codes
+        return AiohttpClientMockResponse(method, url, text=tui if (data or {}).get("TourOperatorCodes") else rpb)
+
+    aioclient_mock.post(restplatzboerse.URL, side_effect=rpb_or_tui)
     aioclient_mock.post(hofer.URL, text=(FIXTURES / "hofer_suche.json").read_text(encoding="utf-8"))
     aioclient_mock.get(lidl.URL, text=(FIXTURES / "lidl_suche.json").read_text(encoding="utf-8"))
     aioclient_mock.get(urlaubstracker.URL, text=(FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"))
@@ -105,8 +112,8 @@ async def test_old_entry_gets_the_new_providers(hass: HomeAssistant, mock_pages)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.minor_version == 3
-    assert entry.options["providers"] == ["billa", "restplatzboerse", "hofer", "lidl"]
+    assert entry.minor_version == 4
+    assert entry.options["providers"] == ["billa", "restplatzboerse", "hofer", "lidl", "tui"]
     state = next(s for s in hass.states.async_all("sensor") if "offers" in s.attributes)
     names = {o["provider"] for o in state.attributes["offers"]}
     assert {"restplatzbörse.at", "HOFER REISEN"} <= names
@@ -121,4 +128,18 @@ async def test_lidl_offers_in_home_assistant(hass: HomeAssistant, mock_pages) ->
     await hass.async_block_till_done()
     state = next(s for s in hass.states.async_all("sensor") if "offers" in s.attributes)
     assert {o["provider"] for o in state.attributes["offers"]} == {"Lidl Reisen"}
+    assert not state.attributes.get("errors")
+
+
+async def test_tui_offers_in_home_assistant(hass: HomeAssistant, mock_pages) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={}, options={**OPTIONS, "providers": ["tui"], "boards": ["hp"], "price_limit": 2000},
+        version=1, minor_version=4,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    state = next(s for s in hass.states.async_all("sensor") if "offers" in s.attributes)
+    assert state.attributes["offers"]
+    assert {o["provider"] for o in state.attributes["offers"]} == {"TUI (über restplatzbörse.at)"}
     assert not state.attributes.get("errors")

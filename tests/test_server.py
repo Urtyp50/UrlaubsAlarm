@@ -36,6 +36,7 @@ def test_run_with_saved_pages():
         "billa": (FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
         "tracker": (FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"),
         "rpb": (FIXTURES / "restplatzboerse_suche.json").read_text(encoding="utf-8"),
+        "tui": (FIXTURES / "tui_suche.json").read_text(encoding="utf-8"),
         "hofer": (FIXTURES / "hofer_suche.json").read_text(encoding="utf-8"),
         "lidl": (FIXTURES / "lidl_suche.json").read_text(encoding="utf-8"),
     }
@@ -45,6 +46,9 @@ def test_run_with_saved_pages():
         asked.append(url)
         if "flux.reisen" in url:
             assert json_body["Adults"] == 4 and json_body["SortOrder"] == "Price"
+            if json_body.get("TourOperatorCodes") == ["TUID", "XTUI"]:
+                asked.append("tui")
+                return pages["tui"]
             return pages["rpb"]
         if "hofer-reisen" in url:
             assert json_body["roomContainer"][0]["adults"] == 4 and headers["Tenant"] == "HOF"
@@ -68,16 +72,17 @@ def test_run_with_saved_pages():
     assert len(data["mega"]) >= 1 and all(m["reason"] for m in data["mega"])  # cheap tips of the feed, whatever the filters
     names = {o["provider"] for o in data["offers"]}
     assert names == {"BILLA Reisen / PENNY Reisen", "restplatzbörse.at", "HOFER REISEN", "Lidl Reisen"}
+    assert asked.count("tui") == 1  # asked, but TUI's cheapest (3668 €) is above the limit of 3000 €
     assert sum("lidl-reisen" in u for u in asked) <= 3
 
 
 def test_saved_settings_get_new_providers_once():
     old = {"providers": ["billa"], "adults": 4}
-    assert search.with_new_providers(old)["providers"] == ["billa", "restplatzboerse", "hofer", "lidl"]
+    assert search.with_new_providers(old)["providers"] == ["billa", "restplatzboerse", "hofer", "lidl", "tui"]
     # from 0.3/0.4: only the providers that came since are added
     known = {"providers": ["billa"], "known_providers": ["billa", "restplatzboerse"]}
-    assert search.with_new_providers(known)["providers"] == ["billa", "hofer", "lidl"]
+    assert search.with_new_providers(known)["providers"] == ["billa", "hofer", "lidl", "tui"]
     # switched off later on purpose: stays off
-    chosen = {"providers": ["billa"], "known_providers": ["billa", "restplatzboerse", "hofer", "lidl"]}
+    chosen = {"providers": ["billa"], "known_providers": ["billa", "restplatzboerse", "hofer", "lidl", "tui"]}
     assert search.with_new_providers(chosen)["providers"] == ["billa"]
     assert search.VERSION[0].isdigit()

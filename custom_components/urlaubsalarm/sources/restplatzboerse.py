@@ -4,6 +4,9 @@ POST https://ibe.flux.reisen/search/best-offer/hotel with the search as JSON giv
 bookable offer per hotel, 50 per page; the next page is ?page=2 (see '_links.next').
 Field names found in the site's scripts (Dec 2026). A destination is required: all region
 groups of the site's destination page are asked at once (REGION_GROUPS).
+
+TUI: tui.at blocks automated searches, so TUI's packages are read here, with only TUI as tour
+operator ("TourOperatorCodes", TUI_OPERATORS); they are booked at restplatzbörse.at.
 """
 
 from __future__ import annotations
@@ -11,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlencode
 
-from ..const import PROVIDER_RESTPLATZBOERSE
+from ..const import PROVIDER_RESTPLATZBOERSE, PROVIDER_TUI
 from ..models import Offer, Search
 
 URL = "https://ibe.flux.reisen/search/best-offer/hotel"
@@ -29,16 +32,20 @@ _BOARD_REQUEST = {"fs": "Breakfast", "hp": "HalfBoard", "vp": "FullBoard", "ai":
 _BOARD_ORDER = ["fs", "hp", "vp", "ai"]
 BOARD_NAMES = {
     "NoBoard": "Ohne Verpflegung",
+    "SelfCatering": "Selbstverpflegung",
     "Breakfast": "Frühstück",
     "HalfBoard": "Halbpension",
     "FullBoard": "Vollpension",
     "AllInclusive": "All inclusive",
 }
 
+# TUI's tour operator codes at the site: package and dynamic package (Dec 2026)
+TUI_OPERATORS = ["TUID", "XTUI"]
+
 HEADERS = {"Content-Type": "application/json", "Origin": SITE, "Referer": SITE + "/"}
 
 
-def request_body(search: Search) -> dict[str, Any]:
+def request_body(search: Search, operators: list[str] | None = None) -> dict[str, Any]:
     body: dict[str, Any] = {
         "Adults": search.adults,
         "Children": [],
@@ -52,6 +59,8 @@ def request_body(search: Search) -> dict[str, Any]:
         "NumberOfResults": PAGE_SIZE,
         "RegionGroups": REGION_GROUPS,
     }
+    if operators:
+        body["TourOperatorCodes"] = list(operators)
     if search.min_stars:
         body["HotelCategory"] = search.min_stars
     if search.boards:
@@ -82,19 +91,19 @@ def _board(code: str | None) -> str | None:
     return code
 
 
-def parse(data: dict, search: Search) -> tuple[list[Offer], bool]:
+def parse(data: dict, search: Search, provider: str = PROVIDER_RESTPLATZBOERSE) -> tuple[list[Offer], bool]:
     """Offers of one answer, and whether there is a next page."""
     if not isinstance(data, dict) or "Offers" not in data:
         raise ValueError(f"restplatzbörse.at: unexpected answer {str(data)[:200]}")
     offers = []
     for item in data.get("Offers") or []:
-        offer = _to_offer(item, search)
+        offer = _to_offer(item, search, provider)
         if offer:
             offers.append(offer)
     return offers, bool((data.get("_links") or {}).get("next"))
 
 
-def _to_offer(item: dict, search: Search) -> Offer | None:
+def _to_offer(item: dict, search: Search, provider: str) -> Offer | None:
     package = item.get("PackageOffer") or {}
     hotel = item.get("Hotel") or {}
     total = ((item.get("Pricing") or {}).get("Total") or {}).get("Amount")
@@ -129,7 +138,7 @@ def _to_offer(item: dict, search: Search) -> Offer | None:
     else:
         beach = "nah" if any("Strand" in a for a in attributes) else None
     return Offer(
-        provider=PROVIDER_RESTPLATZBOERSE,
+        provider=provider,
         hotel=hotel["Name"],
         price_per_person=round(total / search.adults, 2),
         adults=search.adults,
