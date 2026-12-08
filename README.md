@@ -83,7 +83,7 @@ Die Karte `custom:urlaubsalarm-card` kommt mit der Integration über HACS mit, e
 type: custom:urlaubsalarm-card
 ```
 
-Sie zeigt oben die Mega-Deals (aus beiden Bereichen), darunter die Reiter **Pauschalreise** und **Flug + Hotel** (die Wahl wird gemerkt), deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
+Sie zeigt oben die Mega-Deals (aus beiden Bereichen), darunter die Reiter **Pauschalreise** und **Flug + Hotel** (die Wahl wird gemerkt), deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, ein Schnellfilter nach Land, Region oder Ort mit Vorschlägen beim Tippen (z. B. „Dubai“ oder „Schottland“; Groß-/Kleinschreibung und Akzente egal), dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
 
 ## Web-App fürs Handy (Docker auf der Synology)
 

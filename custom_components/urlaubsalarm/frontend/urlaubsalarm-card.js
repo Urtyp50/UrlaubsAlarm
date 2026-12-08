@@ -3,8 +3,10 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.7.3";
+const VERSION = "0.7.4";
 
+/* for the quick filter: lower case, without accents ("Málaga" = "malaga") */
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").toLowerCase().trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
 const euro = (v) => (v == null ? "–" : `${Math.round(v).toLocaleString("de-AT")} €`);
@@ -36,6 +38,7 @@ class UrlaubsAlarmCard extends HTMLElement {
     this._sig = "";
     this._megaType = "";
     this._megaAll = false;
+    this._place = "";  // quick filter: country, region or place
     let tab = "pauschal";
     try { tab = localStorage.getItem("ua_tab") || tab; } catch { /* no storage */ }
     this._tab = KINDS[tab] ? tab : "pauschal";
@@ -80,6 +83,8 @@ class UrlaubsAlarmCard extends HTMLElement {
   _offers() {
     let list = (this._data.offers || []).filter((o) => kindOf(o) === this._tab);
     if (this._onlyMatches) list = list.filter((o) => o.match);
+    const q = norm(this._place);
+    if (q) list = list.filter((o) => norm(o.location).includes(q));
     const by = {
       price: (a, b) => a.price_per_person - b.price_per_person,
       rating: (a, b) => (b.rating || 0) - (a.rating || 0) || a.price_per_person - b.price_per_person,
@@ -87,6 +92,35 @@ class UrlaubsAlarmCard extends HTMLElement {
       date: (a, b) => (a.start_date || "").localeCompare(b.start_date || "") || a.price_per_person - b.price_per_person,
     }[this._sort];
     return list.sort(by);
+  }
+
+  /* places of the offers in this tab (country, region, place) that contain the typed text, with their count */
+  _suggestions() {
+    const q = norm(this._place);
+    const count = new Map();
+    for (const o of (this._data.offers || []).filter((x) => kindOf(x) === this._tab)) {
+      const seen = new Set();
+      for (const part of String(o.location || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+        if (seen.has(part)) continue;
+        seen.add(part);
+        count.set(part, (count.get(part) || 0) + 1);
+      }
+    }
+    return [...count.entries()]
+      .filter(([name]) => !q || (norm(name).includes(q) && norm(name) !== q))
+      .sort((a, b) => (q ? Number(norm(b[0]).startsWith(q)) - Number(norm(a[0]).startsWith(q)) : 0) || b[1] - a[1] || a[0].localeCompare(b[0], "de"))
+      .slice(0, 8);
+  }
+
+  _listHtml() {
+    const offers = this._offers();
+    if (offers.length) return offers.map((o) => this._offerHtml(o)).join("");
+    const empty = this._place
+      ? `Keine Angebote in „${this._place}“ für diese Suche.`
+      : this._tab === "flughotel"
+        ? "Keine buchbare Kombination aus Flug und Hotel für diese Suche. Ist der Anbieter „Ryanair + Hotel“ eingeschaltet?"
+        : "Keine buchbaren Pauschalreisen für diese Suche.";
+    return `<p class="empty">${esc(empty)}</p>`;
   }
 
   _searchLine(s) {
@@ -232,7 +266,6 @@ class UrlaubsAlarmCard extends HTMLElement {
       body = `<p class="empty sec">UrlaubsAlarm ist noch nicht eingerichtet (Einstellungen → Geräte & Dienste → Integration hinzufügen).</p>`;
     } else {
       const all = d.offers || [];
-      const offers = this._offers();
       const inTab = all.filter((o) => kindOf(o) === this._tab);
       const errors = Object.entries(d.errors || {});
       const allMatches = all.filter((o) => o.match).length;
@@ -241,9 +274,6 @@ class UrlaubsAlarmCard extends HTMLElement {
       pill = allMatches ? `<span class="pill alarm"><span class="dot"></span>${allMatches} Alarm${allMatches > 1 ? "e" : ""}</span>`
         : `<span class="pill ${all.length ? "ok" : "idle"}"><span class="dot"></span>${all.length} Angebote</span>`;
       sub = this._searchLine(d.search);
-      const empty = this._tab === "flughotel"
-        ? "Keine buchbare Kombination aus Flug und Hotel für diese Suche. Ist der Anbieter „Ryanair + Hotel“ eingeschaltet?"
-        : "Keine buchbaren Pauschalreisen für diese Suche.";
       body = `
         ${this._megaHtml(d.mega || [])}
         ${errors.length ? `<div class="sec"><div class="err">⚠️ ${errors.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join("<br>")}</div></div>` : ""}
@@ -266,8 +296,13 @@ class UrlaubsAlarmCard extends HTMLElement {
             <button id="only" class="mode ${this._onlyMatches ? "on" : ""}">🔔 nur Alarme (${matches})</button>
             <button id="tips" class="mode ${this._showTips ? "on" : ""}">💡 Tipps (${(d.tips || []).length})</button>
           </div>
+          <div class="place">
+            <input id="place" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+                   placeholder="🔎 Land, Region oder Ort, z. B. Dubai oder Schottland" value="${esc(this._place)}">
+            <div class="sugg" id="sugg" hidden></div>
+          </div>
           ${this._showTips ? `<div class="tips">${(d.tips || []).map((t) => this._tipHtml(t)).join("") || `<p class="empty">Keine Tipps.</p>`}</div>` : ""}
-          <div class="list">${offers.map((o) => this._offerHtml(o)).join("") || `<p class="empty">${esc(empty)}</p>`}</div>
+          <div class="list" id="list">${this._listHtml()}</div>
           <div class="foot">${d.updated ? `Stand ${new Date(d.updated).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · ` : ""}v${VERSION}</div>
         </div>`;
     }
@@ -284,6 +319,45 @@ class UrlaubsAlarmCard extends HTMLElement {
       this._render();
     }));
     this.shadowRoot.getElementById("tips")?.addEventListener("click", () => { this._showTips = !this._showTips; this._render(); });
+    this._bindPlace();
+  }
+
+  /* the quick filter updates only the list and the suggestions: the field keeps its focus while typing */
+  _bindPlace() {
+    const root = this.shadowRoot;
+    const input = root.getElementById("place");
+    const sugg = root.getElementById("sugg");
+    const list = root.getElementById("list");
+    if (!input || !sugg || !list) return;
+    const showList = () => { list.innerHTML = this._listHtml(); };
+    const showSugg = () => {
+      const items = this._suggestions();
+      sugg.innerHTML = items.map(([name, n]) => `<button type="button" data-place="${esc(name)}">${esc(name)} <span>${n}</span></button>`).join("");
+      sugg.hidden = !items.length || root.activeElement !== input;
+    };
+    const pick = (name) => {
+      this._place = name;
+      input.value = name;
+      sugg.hidden = true;
+      showList();
+    };
+    input.addEventListener("input", () => { this._place = input.value.trim(); showList(); showSugg(); });
+    input.addEventListener("focus", showSugg);
+    input.addEventListener("blur", () => setTimeout(() => { sugg.hidden = true; }, 150));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const first = sugg.hidden ? null : sugg.querySelector("[data-place]");
+        if (first) pick(first.dataset.place);
+        input.blur();
+      } else if (e.key === "Escape") {
+        sugg.hidden = true;
+      }
+    });
+    sugg.addEventListener("mousedown", (e) => e.preventDefault());  // keep the focus in the field
+    sugg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-place]");
+      if (b) pick(b.dataset.place);
+    });
   }
 }
 
@@ -317,6 +391,17 @@ const CSS = `
   .mt.on { color:var(--ua); border-color:var(--ua); background:rgba(230,81,0,.12); font-weight:600; }
   .more { display:block; width:100%; height:34px; margin-top:6px; border:1px dashed rgba(230,81,0,.45); border-radius:12px; background:transparent;
           color:var(--ua); font:inherit; font-size:.8rem; font-weight:600; cursor:pointer; }
+  .place { position:relative; margin-bottom:10px; }
+  .place input { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:100%; height:38px; border:1px solid var(--line);
+                 border-radius:12px; background:var(--bg2); color:inherit; font:inherit; font-size:.85rem; padding:0 12px; }
+  .place input:focus { outline:none; border-color:var(--ua); }
+  .sugg { position:absolute; z-index:5; left:0; right:0; top:42px; background:var(--bg2); border:1px solid var(--line); border-radius:12px;
+          box-shadow:0 8px 24px rgba(0,0,0,.35); overflow:hidden; }
+  .sugg[hidden] { display:none; }
+  .sugg button { display:flex; width:100%; justify-content:space-between; gap:8px; border:0; background:transparent; color:inherit;
+                 font:inherit; font-size:.85rem; text-align:left; padding:9px 12px; cursor:pointer; }
+  .sugg button:hover { background:rgba(230,81,0,.12); }
+  .sugg button span { color:var(--muted); }
   .promo { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; margin-top:6px;
            background:linear-gradient(90deg, rgba(230,81,0,.22), rgba(230,81,0,.08)); border:1px solid rgba(230,81,0,.45); }
   .fire { font-size:24px; flex:0 0 auto; }
