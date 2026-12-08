@@ -10,8 +10,10 @@ from typing import Any
 
 import aiohttp
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -203,18 +205,17 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
         await self._notify(title, message)
 
     async def _notify(self, title: str, message: str) -> None:
+        """Send the alarm; a failing notification must not stop the search."""
         target = self.opts.get(CONF_NOTIFY_ENTITY)
         if target:
-            await self.hass.services.async_call(
-                "notify", "send_message", {"entity_id": target, "title": title, "message": message}, blocking=False
-            )
-        else:
-            await self.hass.services.async_call(
-                "persistent_notification",
-                "create",
-                {"title": title, "message": message, "notification_id": f"{DOMAIN}_alarm"},
-                blocking=False,
-            )
+            try:
+                await self.hass.services.async_call(
+                    "notify", "send_message", {"entity_id": target, "title": title, "message": message}, blocking=True
+                )
+                return
+            except HomeAssistantError as err:
+                _LOGGER.warning("Benachrichtigung an %s fehlgeschlagen: %s", target, err)
+        persistent_notification.async_create(self.hass, message, title=title, notification_id=f"{DOMAIN}_alarm")
 
 
 def _stored(offer: Offer) -> dict:

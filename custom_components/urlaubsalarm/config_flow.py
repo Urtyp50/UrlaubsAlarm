@@ -48,11 +48,10 @@ def _options(items: dict[str, str]) -> list[selector.SelectOptionDict]:
 
 
 def _number(low: float, high: float, step: float = 1, unit: str | None = None) -> selector.NumberSelector:
-    return selector.NumberSelector(
-        selector.NumberSelectorConfig(
-            min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX
-        )
-    )
+    config = selector.NumberSelectorConfig(min=low, max=high, step=step, mode=selector.NumberSelectorMode.BOX)
+    if unit:
+        config["unit_of_measurement"] = unit
+    return selector.NumberSelector(config)
 
 
 def _schema(values: dict[str, Any]) -> vol.Schema:
