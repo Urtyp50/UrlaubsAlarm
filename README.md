@@ -75,7 +75,7 @@ Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Su
 
 Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.4.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.4.1` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 
