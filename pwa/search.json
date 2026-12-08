@@ -1,0 +1,18 @@
+{
+  "_hinweis": "Die Suche der Web-App. GitHub Actions sucht damit dreimal am Tag. Daten im Format JJJJ-MM-TT.",
+  "providers": ["billa"],
+  "tips": true,
+  "adults": 4,
+  "date_from": "2027-07-01",
+  "date_to": "2027-08-31",
+  "nights_min": 7,
+  "nights_max": 7,
+  "airports": ["VIE"],
+  "min_stars": 4,
+  "boards": [],
+  "wifi": true,
+  "beach": "nah",
+  "price_limit": null,
+  "price_mode": "per_person",
+  "destinations": ""
+}

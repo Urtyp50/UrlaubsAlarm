@@ -1,0 +1,90 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "UrlaubsAlarm is already set up."
+    },
+    "error": {
+      "no_providers": "Choose at least one provider or the tips.",
+      "period": "The latest return must be after the earliest departure.",
+      "nights": "Maximum nights must not be below minimum nights.",
+      "no_airports": "Choose at least one departure airport."
+    },
+    "step": {
+      "user": {
+        "title": "UrlaubsAlarm",
+        "description": "Searches Austrian travel shops for bookable package holidays.",
+        "data": {
+          "providers": "Travel providers",
+          "tips": "Tips from urlaubstracker.at",
+          "adults": "Travellers (adults)",
+          "date_from": "Earliest departure",
+          "date_to": "Latest return",
+          "nights_min": "Nights: at least",
+          "nights_max": "Nights: at most",
+          "airports": "Departure airports",
+          "min_stars": "Minimum stars (0 = any)",
+          "boards": "Board (empty = any)",
+          "wifi": "Wi-Fi",
+          "beach": "Beach",
+          "price_limit": "Price limit",
+          "price_mode": "Price limit applies",
+          "destinations": "Wished destinations (comma separated)",
+          "notify_entity": "Notify (empty = Home Assistant notification)"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_providers": "Choose at least one provider or the tips.",
+      "period": "The latest return must be after the earliest departure.",
+      "nights": "Maximum nights must not be below minimum nights.",
+      "no_airports": "Choose at least one departure airport."
+    },
+    "step": {
+      "init": {
+        "title": "UrlaubsAlarm",
+        "data": {
+          "providers": "Travel providers",
+          "tips": "Tips from urlaubstracker.at",
+          "adults": "Travellers (adults)",
+          "date_from": "Earliest departure",
+          "date_to": "Latest return",
+          "nights_min": "Nights: at least",
+          "nights_max": "Nights: at most",
+          "airports": "Departure airports",
+          "min_stars": "Minimum stars (0 = any)",
+          "boards": "Board (empty = any)",
+          "wifi": "Wi-Fi",
+          "beach": "Beach",
+          "price_limit": "Price limit",
+          "price_mode": "Price limit applies",
+          "destinations": "Wished destinations (comma separated)",
+          "notify_entity": "Notify (empty = Home Assistant notification)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "offers": {
+        "name": "Offers"
+      },
+      "best_price": {
+        "name": "Best price per person"
+      },
+      "best_total": {
+        "name": "Best total price"
+      },
+      "tips": {
+        "name": "Tips"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Search again now."
+    }
+  }
+}

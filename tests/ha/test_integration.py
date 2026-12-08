@@ -1,0 +1,80 @@
+"""Integration test inside a real Home Assistant core (pytest-homeassistant-custom-component)."""
+
+from pathlib import Path
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.urlaubsalarm.const import DOMAIN, EVENT_NEW_OFFER
+from custom_components.urlaubsalarm.sources import urlaubstracker
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+
+OPTIONS = {
+    "providers": ["billa"],
+    "tips": True,
+    "adults": 4,
+    "date_from": "2027-07-01",
+    "date_to": "2027-08-31",
+    "nights_min": 7,
+    "nights_max": 7,
+    "airports": ["VIE", "GRZ"],
+    "min_stars": 4,
+    "boards": ["hp", "ai"],
+    "wifi": True,
+    "beach": "nah",
+    "price_limit": 700,
+    "price_mode": "per_person",
+    "destinations": "Türkei",
+}
+
+
+@pytest.fixture(autouse=True)
+def _custom(enable_custom_integrations):
+    yield
+
+
+@pytest.fixture
+def mock_pages(aioclient_mock):
+    # every BILLA page request gets the saved first page (60 results, so page 2 is asked too)
+    aioclient_mock.get(
+        "https://www.billareisen.at/Pauschalreisen/Angebote.html",
+        text=(FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
+    )
+    aioclient_mock.get(urlaubstracker.URL, text=(FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"))
+    return aioclient_mock
+
+
+async def test_config_flow(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] is FlowResultType.FORM
+    bad = {**OPTIONS, "date_to": "2027-06-01"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], bad)
+    assert result["errors"] == {"date_to": "period"}
+
+
+async def test_setup_sensors_and_alarm(hass: HomeAssistant, mock_pages) -> None:
+    events = []
+    hass.bus.async_listen(EVENT_NEW_OFFER, lambda e: events.append(e))
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options=OPTIONS)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    offers = [s for s in hass.states.async_all("sensor") if "offers" in s.attributes]
+    assert len(offers) == 1
+    state = offers[0]
+    # price limit 700 p. P.: only the cheapest few of the page are kept
+    listed = state.attributes["offers"]
+    assert int(state.state) == len(listed) > 0
+    assert all(o["price_per_person"] <= 700 for o in listed)
+    assert state.attributes["search"]["adults"] == 4
+    # 'Türkei' wished and within the limit: alarm once per offer
+    assert len(events) == state.attributes["matches"] > 0
+
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert len(events) == state.attributes["matches"]  # not announced twice

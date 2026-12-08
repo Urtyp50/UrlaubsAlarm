@@ -1,0 +1,157 @@
+"""Config and options flow for UrlaubsAlarm."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+
+from .const import (
+    AIRPORTS,
+    BEACHES,
+    BOARDS,
+    CONF_ADULTS,
+    CONF_AIRPORTS,
+    CONF_BEACH,
+    CONF_BOARDS,
+    CONF_DATE_FROM,
+    CONF_DATE_TO,
+    CONF_DESTINATIONS,
+    CONF_MIN_STARS,
+    CONF_NIGHTS_MAX,
+    CONF_NIGHTS_MIN,
+    CONF_NOTIFY_ENTITY,
+    CONF_PRICE_LIMIT,
+    CONF_PRICE_MODE,
+    CONF_PROVIDERS,
+    CONF_TIPS,
+    CONF_WIFI,
+    DEFAULT_ADULTS,
+    DEFAULT_AIRPORTS,
+    DEFAULT_NIGHTS,
+    DEFAULT_PRICE_MODE,
+    DEFAULT_PROVIDERS,
+    DOMAIN,
+    PRICE_PER_PERSON,
+    PRICE_TOTAL,
+    PROVIDER_NAMES,
+)
+
+
+def _options(items: dict[str, str]) -> list[selector.SelectOptionDict]:
+    return [selector.SelectOptionDict(value=k, label=v) for k, v in items.items()]
+
+
+def _number(low: float, high: float, step: float = 1, unit: str | None = None) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX
+        )
+    )
+
+
+def _schema(values: dict[str, Any]) -> vol.Schema:
+    today = date.today()
+
+    def default(key: str, fallback: Any = None) -> dict:
+        value = values.get(key, fallback)
+        return {"default": value} if value not in (None, "") else {}
+
+    return vol.Schema(
+        {
+            vol.Required(CONF_PROVIDERS, **default(CONF_PROVIDERS, DEFAULT_PROVIDERS)): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=_options(PROVIDER_NAMES), multiple=True, mode=selector.SelectSelectorMode.LIST
+                )
+            ),
+            vol.Required(CONF_TIPS, **default(CONF_TIPS, True)): selector.BooleanSelector(),
+            vol.Required(CONF_ADULTS, **default(CONF_ADULTS, DEFAULT_ADULTS)): _number(1, 6),
+            vol.Required(
+                CONF_DATE_FROM, **default(CONF_DATE_FROM, (today + timedelta(days=14)).isoformat())
+            ): selector.DateSelector(),
+            vol.Required(
+                CONF_DATE_TO, **default(CONF_DATE_TO, (today + timedelta(days=104)).isoformat())
+            ): selector.DateSelector(),
+            vol.Required(CONF_NIGHTS_MIN, **default(CONF_NIGHTS_MIN, DEFAULT_NIGHTS)): _number(1, 28),
+            vol.Required(CONF_NIGHTS_MAX, **default(CONF_NIGHTS_MAX, DEFAULT_NIGHTS)): _number(1, 28),
+            vol.Required(CONF_AIRPORTS, **default(CONF_AIRPORTS, DEFAULT_AIRPORTS)): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=_options(AIRPORTS), multiple=True, mode=selector.SelectSelectorMode.DROPDOWN
+                )
+            ),
+            vol.Required(CONF_MIN_STARS, **default(CONF_MIN_STARS, 0)): _number(0, 5),
+            vol.Optional(CONF_BOARDS, **default(CONF_BOARDS, [])): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=_options(BOARDS), multiple=True)
+            ),
+            vol.Required(CONF_WIFI, **default(CONF_WIFI, False)): selector.BooleanSelector(),
+            vol.Required(CONF_BEACH, **default(CONF_BEACH, "egal")): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=_options(BEACHES), mode=selector.SelectSelectorMode.LIST)
+            ),
+            vol.Optional(CONF_PRICE_LIMIT, **default(CONF_PRICE_LIMIT)): _number(0, 50000, 10, "€"),
+            vol.Required(CONF_PRICE_MODE, **default(CONF_PRICE_MODE, DEFAULT_PRICE_MODE)): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=_options({PRICE_PER_PERSON: "pro Person", PRICE_TOTAL: "für alle zusammen"}),
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Optional(CONF_DESTINATIONS, **default(CONF_DESTINATIONS)): selector.TextSelector(),
+            vol.Optional(CONF_NOTIFY_ENTITY, **default(CONF_NOTIFY_ENTITY)): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="notify")
+            ),
+        }
+    )
+
+
+def _validate(user_input: dict[str, Any]) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    if not user_input.get(CONF_PROVIDERS) and not user_input.get(CONF_TIPS):
+        errors[CONF_PROVIDERS] = "no_providers"
+    if str(user_input.get(CONF_DATE_TO, "")) <= str(user_input.get(CONF_DATE_FROM, "")):
+        errors[CONF_DATE_TO] = "period"
+    if float(user_input.get(CONF_NIGHTS_MAX) or 0) < float(user_input.get(CONF_NIGHTS_MIN) or 0):
+        errors[CONF_NIGHTS_MAX] = "nights"
+    if not user_input.get(CONF_AIRPORTS):
+        errors[CONF_AIRPORTS] = "no_airports"
+    return errors
+
+
+def _normalize(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Whole numbers from the number boxes (they come as floats)."""
+    data = dict(user_input)
+    for key in (CONF_ADULTS, CONF_NIGHTS_MIN, CONF_NIGHTS_MAX, CONF_MIN_STARS):
+        if data.get(key) is not None:
+            data[key] = int(data[key])
+    return data
+
+
+class UrlaubsAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _validate(user_input)
+            if not errors:
+                return self.async_create_entry(title="UrlaubsAlarm", data={}, options=_normalize(user_input))
+        return self.async_show_form(step_id="user", data_schema=_schema(user_input or {}), errors=errors)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return UrlaubsAlarmOptionsFlow()
+
+
+class UrlaubsAlarmOptionsFlow(OptionsFlow):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _validate(user_input)
+            if not errors:
+                return self.async_create_entry(data=_normalize(user_input))
+        values = user_input or dict(self.config_entry.options)
+        return self.async_show_form(step_id="init", data_schema=_schema(values), errors=errors)

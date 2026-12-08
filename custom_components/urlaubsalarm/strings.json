@@ -1,0 +1,102 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "UrlaubsAlarm ist bereits eingerichtet."
+    },
+    "error": {
+      "no_providers": "Wähle mindestens einen Anbieter oder die Tipps.",
+      "period": "Die späteste Rückkehr muss nach dem frühesten Abflug liegen.",
+      "nights": "Die höchste Dauer darf nicht kleiner als die kürzeste sein.",
+      "no_airports": "Wähle mindestens einen Abflughafen."
+    },
+    "step": {
+      "user": {
+        "title": "UrlaubsAlarm",
+        "data": {
+          "providers": "Reiseanbieter",
+          "tips": "Tipps von urlaubstracker.at",
+          "adults": "Reisende (Erwachsene)",
+          "date_from": "Frühester Abflug",
+          "date_to": "Späteste Rückkehr",
+          "nights_min": "Dauer: mindestens (Nächte)",
+          "nights_max": "Dauer: höchstens (Nächte)",
+          "airports": "Abflughäfen",
+          "min_stars": "Mindestens Sterne (0 = egal)",
+          "boards": "Verpflegung (leer = egal)",
+          "wifi": "WLAN",
+          "beach": "Strand",
+          "price_limit": "Preislimit",
+          "price_mode": "Preislimit gilt",
+          "destinations": "Wunschziele (mit Komma getrennt)",
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)"
+        },
+        "data_description": {
+          "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
+          "beach": "„am Strand oder in Strandnähe“ nimmt die Angabe des Anbieters. „direkte Strandlage“ lässt nur Hotels mit direkter Strandlage durch.",
+          "price_limit": "Nur Angebote bis zu diesem Preis. Leer = kein Limit.",
+          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit."
+        },
+        "description": "Sucht bei österreichischen Reiseanbietern nach buchbaren Pauschalreisen für deine Reisenden, deinen Zeitraum und deine Filter."
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_providers": "Wähle mindestens einen Anbieter oder die Tipps.",
+      "period": "Die späteste Rückkehr muss nach dem frühesten Abflug liegen.",
+      "nights": "Die höchste Dauer darf nicht kleiner als die kürzeste sein.",
+      "no_airports": "Wähle mindestens einen Abflughafen."
+    },
+    "step": {
+      "init": {
+        "title": "UrlaubsAlarm",
+        "data": {
+          "providers": "Reiseanbieter",
+          "tips": "Tipps von urlaubstracker.at",
+          "adults": "Reisende (Erwachsene)",
+          "date_from": "Frühester Abflug",
+          "date_to": "Späteste Rückkehr",
+          "nights_min": "Dauer: mindestens (Nächte)",
+          "nights_max": "Dauer: höchstens (Nächte)",
+          "airports": "Abflughäfen",
+          "min_stars": "Mindestens Sterne (0 = egal)",
+          "boards": "Verpflegung (leer = egal)",
+          "wifi": "WLAN",
+          "beach": "Strand",
+          "price_limit": "Preislimit",
+          "price_mode": "Preislimit gilt",
+          "destinations": "Wunschziele (mit Komma getrennt)",
+          "notify_entity": "Benachrichtigung an (leer = Home-Assistant-Meldung)"
+        },
+        "data_description": {
+          "tips": "Deals aus dem Blog. Das sind Hinweise, keine buchbaren Angebote für deine Suche. Alarm nur bei einem Wunschziel.",
+          "beach": "„am Strand oder in Strandnähe“ nimmt die Angabe des Anbieters. „direkte Strandlage“ lässt nur Hotels mit direkter Strandlage durch.",
+          "price_limit": "Nur Angebote bis zu diesem Preis. Leer = kein Limit.",
+          "destinations": "z. B. Kreta, Rotes Meer, Mallorca. Du bekommst einen Alarm, sobald ein passendes Angebot im Preislimit auftaucht. Leer + Preislimit = Alarm für jedes Angebot im Limit."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "offers": {
+        "name": "Angebote"
+      },
+      "best_price": {
+        "name": "Bester Preis pro Person"
+      },
+      "best_total": {
+        "name": "Bester Gesamtpreis"
+      },
+      "tips": {
+        "name": "Tipps"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Sucht sofort neu."
+    }
+  }
+}

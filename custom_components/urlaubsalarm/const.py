@@ -1,0 +1,83 @@
+"""Constants for UrlaubsAlarm."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+DOMAIN = "urlaubsalarm"
+
+# --- search (what a bookable offer must fit)
+CONF_PROVIDERS = "providers"
+CONF_ADULTS = "adults"
+CONF_DATE_FROM = "date_from"  # earliest departure
+CONF_DATE_TO = "date_to"  # latest return
+CONF_NIGHTS_MIN = "nights_min"
+CONF_NIGHTS_MAX = "nights_max"
+CONF_AIRPORTS = "airports"
+CONF_MIN_STARS = "min_stars"
+CONF_BOARDS = "boards"
+CONF_WIFI = "wifi"
+CONF_BEACH = "beach"  # BEACH_ANY, BEACH_NEAR or BEACH_DIRECT
+# --- alarm
+CONF_PRICE_LIMIT = "price_limit"
+CONF_PRICE_MODE = "price_mode"  # PRICE_PER_PERSON or PRICE_TOTAL
+CONF_DESTINATIONS = "destinations"  # wished destinations, comma separated ('Kreta, Rotes Meer')
+CONF_TIPS = "tips"  # urlaubstracker.at deal tips
+CONF_NOTIFY_ENTITY = "notify_entity"
+
+PROVIDER_BILLA = "billa"
+
+PROVIDER_NAMES = {
+    PROVIDER_BILLA: "BILLA Reisen / PENNY Reisen",
+}
+
+BEACH_ANY = ""
+BEACH_NEAR = "nah"
+BEACH_DIRECT = "direkt"
+BEACHES = {"egal": "egal", BEACH_NEAR: "am Strand oder in Strandnähe", BEACH_DIRECT: "direkte Strandlage"}
+
+PRICE_PER_PERSON = "per_person"
+PRICE_TOTAL = "total"
+
+AIRPORTS = {
+    "VIE": "Wien",
+    "GRZ": "Graz",
+    "LNZ": "Linz",
+    "SZG": "Salzburg",
+    "INN": "Innsbruck",
+    "KLU": "Klagenfurt",
+    "BTS": "Bratislava",
+    "MUC": "München",
+    "LJU": "Ljubljana",
+}
+
+BOARDS = {
+    "fs": "Frühstück",
+    "hp": "Halbpension",
+    "vp": "Vollpension",
+    "ai": "All inclusive",
+}
+
+DEFAULT_PROVIDERS = [PROVIDER_BILLA]
+DEFAULT_ADULTS = 4
+DEFAULT_NIGHTS = 7
+DEFAULT_AIRPORTS = ["VIE"]
+DEFAULT_PRICE_MODE = PRICE_PER_PERSON
+
+UPDATE_INTERVAL = timedelta(hours=6)
+REQUEST_TIMEOUT = 60
+MAX_PAGES = 3  # 60 hotels per page, cheapest first
+
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/130.0 Safari/537.36 UrlaubsAlarm-HomeAssistant"
+)
+
+EVENT_NEW_OFFER = f"{DOMAIN}_new_offer"
+EVENT_NEW_TIP = f"{DOMAIN}_new_tip"
+SERVICE_REFRESH = "refresh"
+
+STATIC_URL = "/urlaubsalarm_static"
+
+STORAGE_VERSION = 1
+STORAGE_KEY = f"{DOMAIN}.cache"

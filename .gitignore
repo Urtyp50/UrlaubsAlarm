@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+dist/
+pwa/site/data/
+pwa/site/urlaubsalarm-card.js

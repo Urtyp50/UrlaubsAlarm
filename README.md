@@ -1,0 +1,67 @@
+<img src="custom_components/urlaubsalarm/brand/icon@2x.png" width="128" align="right" alt="">
+
+# UrlaubsAlarm
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Tests](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml/badge.svg)](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml)
+
+Home-Assistant-Integration und Web-App, die bei österreichischen Reiseanbietern nach **buchbaren Pauschalreisen** sucht, und zwar für deine Reisenden, deinen Zeitraum, deine Dauer und deine Filter. Sie schlägt Alarm, wenn ein Angebot in deinem Preislimit oder an deinem Wunschziel auftaucht.
+
+Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
+
+## Was es kann
+
+| Quelle | Was gelesen wird | Stand |
+|---|---|---|
+| BILLA Reisen / PENNY Reisen | Die Suche „Flug + Hotel“ von billareisen.at (penny-reisen.at leitet dorthin weiter), mit allen Filtern, nach Preis sortiert | ✅ |
+| urlaubstracker.at | Deal-Tipps aus dem RSS-Feed. Das sind **Hinweise, keine buchbaren Angebote** für deine Suche. | ✅ |
+| HOFER REISEN | Suche läuft über eine eigene Schnittstelle | geplant |
+| Lidl Reisen | Suche über eine GraphQL-Schnittstelle | geplant |
+| TUI | Suche über eine eigene Schnittstelle | geplant |
+| restplatzbörse.at | Suche über eine eigene Schnittstelle | geplant |
+
+**Nur buchbar:** Übernommen wird ein Angebot nur, wenn die Suche des Anbieters es für genau deine Angaben mit Preis liefert. Danach prüft UrlaubsAlarm selbst noch einmal Sterne, WLAN, Strand, Dauer und Zeitraum. Startseiten-Teaser („z. B. 2 Erwachsene …“) werden nie übernommen. Der Preis ist der Stand der letzten Suche und wird beim Buchen beim Anbieter bestätigt.
+
+### Einstellungen
+
+- **Reisende**: Anzahl Erwachsene (Standard 4)
+- **Zeitraum**: frühester Abflug und späteste Rückkehr
+- **Dauer**: mindestens und höchstens so viele Nächte (z. B. 7–10)
+- **Abflughäfen**: Wien, Graz, Linz, Salzburg, Innsbruck, Klagenfurt, Bratislava, München, Ljubljana
+- **Filter**: Mindest-Sterne, Verpflegung (Frühstück, Halbpension, Vollpension, All inclusive), WLAN, Strand (egal / am Strand oder in Strandnähe / direkte Strandlage)
+- **Preislimit**: wahlweise **pro Person** oder **für alle zusammen**. Teurere Angebote werden nicht angezeigt.
+- **Wunschziele** (z. B. `Kreta, Rotes Meer, Mallorca`): Alarm, sobald dort ein Angebot im Limit auftaucht. Ohne Wunschziel, aber mit Preislimit: Alarm für jedes Angebot im Limit. Tipps lösen nur bei einem Wunschziel Alarm aus.
+- **Benachrichtigung** über eine `notify`-Entität (z. B. dein Handy), sonst als Home-Assistant-Meldung. Jedes Angebot wird nur einmal gemeldet.
+
+### In Home Assistant
+
+- `sensor.urlaubsalarm_angebote`: Anzahl buchbarer Angebote, mit Liste (Hotel, Ort, Sterne, Verpflegung, Abflug, Termin, Preis p. P. und gesamt, Link)
+- `sensor.urlaubsalarm_bester_preis_pro_person` und `sensor.urlaubsalarm_bester_gesamtpreis`
+- `sensor.urlaubsalarm_tipps`: Tipps von urlaubstracker.at
+- Dashboard-Karte `custom:urlaubsalarm-card` (wird automatisch geladen), sortierbar nach Preis, Bewertung, Sternen oder Abreise
+- Events `urlaubsalarm_new_offer` und `urlaubsalarm_new_tip` für eigene Automationen
+- Aktion `urlaubsalarm.refresh`: sofort neu suchen
+
+Gesucht wird alle 6 Stunden. Bei BILLA Reisen werden höchstens 3 Seiten (180 Hotels, günstigste zuerst) gelesen.
+
+## Installation
+
+1. HACS → ⋮ → Benutzerdefinierte Repositories → `https://github.com/Urtyp50/UrlaubsAlarm`, Typ *Integration*
+2. UrlaubsAlarm installieren, Home Assistant neu starten
+3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **UrlaubsAlarm**
+
+## Web-App (PWA) fürs Handy
+
+GitHub Actions sucht dreimal am Tag mit den Angaben aus [`pwa/search.json`](pwa/search.json) und veröffentlicht das Ergebnis auf GitHub Pages: **https://urtyp50.github.io/UrlaubsAlarm/**. Im Browser öffnen und „Zum Home-Bildschirm“ wählen. Die Suche änderst du, indem du `pwa/search.json` bearbeitest.
+
+Einmalig nötig: GitHub → Settings → Pages → Source: **GitHub Actions**.
+
+## Entwicklung
+
+```sh
+python -m pytest -q          # Leser (ohne Netz, mit gespeicherten Seiten) und HA-Integration
+python pwa/build_data.py     # Web-App-Daten mit pwa/search.json erzeugen (mit Netz)
+```
+
+Neue Quelle: Leser in `custom_components/urlaubsalarm/sources/` (Seite → `Offer`-Liste, ohne Home Assistant), gespeicherte Seite in `tests/fixtures/`, Test in `tests/test_parsers.py`, dann im Coordinator und in `pwa/build_data.py` eintragen.
