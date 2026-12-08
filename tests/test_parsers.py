@@ -187,6 +187,11 @@ def test_restplatzboerse_unexpected_answer_is_an_error():
     assert restplatzboerse.parse({"Offers": []}, RPB_SEARCH) == ([], False)
 
 
+def test_restplatzboerse_empty_list_means_no_hotels():
+    # the site answers [] when no hotel lies in the map area (e.g. around a small airport)
+    assert restplatzboerse.parse([], RPB_SEARCH) == ([], False)
+
+
 def test_board_codes():
     assert board_code("Alles Inklusive") == "ai" and board_code("All inclusive plus") == "ai"
     assert board_code("Halbpension") == "hp" and board_code("Vollpension") == "vp"
@@ -439,6 +444,37 @@ def test_flight_hotel_without_luggage_and_transfer():
     result = _run(engine.run(_flight_hotel_fetch([]), search, ["flughotel"], False, None, "per_person", pause=0))
     best = engine.select(result.offers["flughotel"], search, None, "per_person")[0]
     assert best.price_total == pytest.approx(best.flight["price"] + best.hotel_price, abs=0.05)
+
+
+def test_flight_hotel_survives_one_failing_destination():
+    inner = _flight_hotel_fetch([])
+    calls = []
+
+    async def fetch(url, json_body=None, headers=None):
+        area = (json_body or {}).get("GeoAreaFilter")
+        if area and not area["LowerLeft"]["Latitude"] < 42.56 < area["UpperRight"]["Latitude"]:
+            calls.append(json_body)  # not Dubrovnik, the only destination with hotels in the fixture
+            if len(calls) == 1:
+                return "[]"  # no hotels around this destination
+            if len(calls) == 2:
+                return '{"error": "broken"}'  # a real error at the next
+        return await inner(url, json_body=json_body, headers=headers)
+
+    result = _run(engine.run(fetch, FH_SEARCH, ["flughotel"], False, None, "per_person", pause=0))
+    assert result.errors == {}
+    assert engine.select(result.offers["flughotel"], FH_SEARCH, None, "per_person")
+
+
+def test_flight_hotel_error_when_every_hotel_search_fails():
+    inner = _flight_hotel_fetch([])
+
+    async def fetch(url, json_body=None, headers=None):
+        if json_body:
+            return '{"error": "broken"}'
+        return await inner(url, json_body=json_body, headers=headers)
+
+    result = _run(engine.run(fetch, FH_SEARCH, ["flughotel"], False, None, "per_person", pause=0))
+    assert "flughotel" in result.errors
 
 
 def test_flight_hotel_skips_flights_beyond_the_limit():

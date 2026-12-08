@@ -116,15 +116,22 @@ async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode:
                 continue  # the flight alone is already beyond the price limit
             chosen[f["destination"]] = f
     offers: list[Offer] = []
-    for f in list(chosen.values())[:FLIGHT_HOTEL_DESTINATIONS]:
+    failed: list[Exception] = []
+    destinations = list(chosen.values())[:FLIGHT_HOTEL_DESTINATIONS]
+    for f in destinations:
         await asyncio.sleep(pause)
         airport = airports[f["destination"]]
         start, end = f["out_departure"][:10], f["back_departure"][:10]
         body = restplatzboerse.hotel_body(search, start, end, *airport, FLIGHT_HOTEL_RADIUS_KM)
-        hotels, _ = restplatzboerse.parse(
-            json.loads(await fetch(restplatzboerse.page_url(1), json_body=body, headers=restplatzboerse.HEADERS)),
-            search, PROVIDER_FLIGHT_HOTEL,
-        )
+        try:
+            hotels, _ = restplatzboerse.parse(
+                json.loads(await fetch(restplatzboerse.page_url(1), json_body=body, headers=restplatzboerse.HEADERS)),
+                search, PROVIDER_FLIGHT_HOTEL,
+            )
+        except Exception as err:  # noqa: BLE001 - one destination must not cost the others
+            _LOGGER.debug("Hotels at %s: %s", f["destination"], err)
+            failed.append(err)
+            continue
         kept = 0
         for h in sorted(hotels, key=lambda h: h.price_total):
             km = restplatzboerse.km_between(airport, tuple(h.coordinates)) if h.coordinates else None
@@ -139,6 +146,8 @@ async def _flight_hotel(fetch: Fetch, search: Search, limit: float | None, mode:
             kept += 1
             if kept >= FLIGHT_HOTEL_PER_FLIGHT:
                 break
+    if failed and len(failed) == len(destinations):
+        raise failed[0]  # every hotel search failed: that is an error, not "no offers"
     return offers
 
 

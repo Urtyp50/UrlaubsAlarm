@@ -128,6 +128,8 @@ def _board(code: str | None) -> str | None:
 
 def parse(data: dict, search: Search, provider: str = PROVIDER_RESTPLATZBOERSE) -> tuple[list[Offer], bool]:
     """Offers of one answer, and whether there is a next page."""
+    if data == []:
+        return [], False  # the site's answer when no hotel matches (e.g. none around a small airport)
     if not isinstance(data, dict) or "Offers" not in data:
         raise ValueError(f"restplatzbörse.at: unexpected answer {str(data)[:200]}")
     offers = []
