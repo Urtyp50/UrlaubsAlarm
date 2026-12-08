@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
@@ -161,6 +161,7 @@ class UrlaubsAlarmCard extends HTMLElement {
 const CSS = `
   :host { --accent: var(--primary-color, #0a84ff); --fg: var(--primary-text-color, #eee); --muted: var(--secondary-text-color, #999);
           --bg2: var(--secondary-background-color, rgba(127,127,127,.12)); }
+  :host { display: block; min-width: 0; }
   ha-card { display: block; overflow: hidden; }
   .wrap { padding: 12px 14px; color: var(--fg); font-family: var(--paper-font-body1_-_font-family, system-ui, sans-serif); }
   h2 { margin: 0 0 4px; font-size: 1.25em; }
@@ -172,9 +173,10 @@ const CSS = `
   .list, .tips { display: flex; flex-direction: column; gap: 8px; }
   .tips { margin-bottom: 10px; }
   a { color: inherit; text-decoration: none; }
-  .offer { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 8px; align-items: center; }
+  .offer { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 8px; align-items: center; }
   .offer.match { outline: 2px solid var(--accent); }
   .offer img, .noimg { width: 92px; height: 70px; object-fit: cover; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2em; background: rgba(127,127,127,.2); }
+  .body { min-width: 0; overflow-wrap: anywhere; }
   .hotel { font-weight: 600; }
   .stars { color: #f5b301; font-size: .85em; }
   .loc, .when, .who { color: var(--muted); font-size: .8em; }
@@ -189,7 +191,7 @@ const CSS = `
   .tip small { color: var(--muted); }
   .empty { color: var(--muted); }
   .foot { color: var(--muted); font-size: .75em; margin-top: 10px; text-align: right; }
-  @media (max-width: 420px) { .offer { grid-template-columns: 70px 1fr; } .offer img, .noimg { width: 70px; height: 56px; }
+  @media (max-width: 520px) { .offer { grid-template-columns: 70px minmax(0, 1fr); } .offer img, .noimg { width: 70px; height: 56px; }
     .price { grid-column: 1 / -1; flex-direction: row; gap: 6px; align-items: baseline; justify-content: flex-end; } }
 `;
 

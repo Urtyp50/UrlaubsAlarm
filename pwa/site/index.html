@@ -11,14 +11,47 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
     html, body { margin: 0; background: #0f1720; color: #eef; font-family: system-ui, -apple-system, sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: env(safe-area-inset-top) 8px 24px; }
-    urlaubsalarm-card { --primary-color: #1e9bd7; --primary-text-color: #eef; --secondary-text-color: #9ab;
-      --secondary-background-color: #17232f; }
-    #status { color: #9ab; text-align: center; font-size: .85em; padding: 8px; }
+    main { max-width: 760px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 8px 24px; }
+    urlaubsalarm-card { --primary-color: #1e9bd7; --primary-text-color: #eef; --secondary-text-color: #9ab; --secondary-background-color: #17232f; }
+    #status { color: #9ab; text-align: center; font-size: .85em; padding: 8px; min-height: 1.2em; }
+    details { background: #17232f; border-radius: 12px; margin-bottom: 10px; }
+    summary { padding: 12px 14px; cursor: pointer; font-weight: 600; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "⚙️"; float: right; }
+    form { padding: 0 14px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    form .full { grid-column: 1 / -1; }
+    label.f { display: flex; flex-direction: column; gap: 4px; font-size: .8em; color: #9ab; }
+    input, select { background: #0f1720; color: #eef; border: 1px solid #2a3a4a; border-radius: 8px; padding: 8px; font: inherit; font-size: 16px; }
+    fieldset { border: 1px solid #2a3a4a; border-radius: 8px; padding: 6px 8px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    legend { font-size: .8em; color: #9ab; padding: 0 4px; }
+    fieldset label { font-size: .9em; display: flex; align-items: center; gap: 4px; }
+    fieldset input { padding: 0; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    button.go { grid-column: 1 / -1; background: #1e9bd7; color: #fff; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 600; font-size: 16px; }
+    button.go:disabled { opacity: .6; }
   </style>
 </head>
 <body>
   <main>
+    <details id="settings">
+      <summary>Suche einstellen</summary>
+      <form id="form">
+        <label class="f">Reisende (Erwachsene)<input type="number" name="adults" min="1" max="6" required></label>
+        <label class="f">Preislimit in €<input type="number" name="price_limit" min="0" step="10" placeholder="kein Limit"></label>
+        <label class="f">Frühester Abflug<input type="date" name="date_from" required></label>
+        <label class="f">Späteste Rückkehr<input type="date" name="date_to" required></label>
+        <label class="f">Nächte mindestens<input type="number" name="nights_min" min="1" max="28" required></label>
+        <label class="f">Nächte höchstens<input type="number" name="nights_max" min="1" max="28" required></label>
+        <label class="f">Preislimit gilt<select name="price_mode"><option value="per_person">pro Person</option><option value="total">für alle zusammen</option></select></label>
+        <label class="f">Mindestens Sterne<select name="min_stars"><option value="0">egal</option><option value="2">2★</option><option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select></label>
+        <fieldset class="full" id="airports"><legend>Abflughäfen</legend></fieldset>
+        <fieldset class="full" id="boards"><legend>Verpflegung (keine Auswahl = egal)</legend></fieldset>
+        <label class="f">Strand<select name="beach"><option value="egal">egal</option><option value="nah">am Strand oder in Strandnähe</option><option value="direkt">direkte Strandlage</option></select></label>
+        <fieldset><legend>Ausstattung</legend><label><input type="checkbox" name="wifi"> WLAN</label><label><input type="checkbox" name="tips"> Tipps</label></fieldset>
+        <label class="f full">Wunschziele (mit Komma getrennt, für den Alarm)<input type="text" name="destinations" placeholder="z. B. Kreta, Rotes Meer, Mallorca"></label>
+        <button class="go" type="submit">Suchen</button>
+      </form>
+    </details>
     <urlaubsalarm-card id="card"></urlaubsalarm-card>
     <div id="status">Lädt …</div>
   </main>

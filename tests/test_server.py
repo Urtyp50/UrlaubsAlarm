@@ -1,0 +1,54 @@
+"""Docker server: checking settings from the browser and one complete search (no network)."""
+
+from datetime import date
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "server"))
+
+from conftest import FIXTURES  # noqa: E402
+import search  # noqa: E402
+
+TODAY = date(2026, 12, 8)
+
+
+def test_validate_keeps_only_sane_values():
+    opts = search.validate(
+        {"adults": 99, "airports": ["VIE", "EVIL"], "boards": ["ai", "x"], "beach": "<script>", "price_limit": "-5",
+         "price_mode": "bogus", "date_from": "2027-07-01", "date_to": "2027-06-01", "nights_min": 10, "nights_max": 3,
+         "providers": ["billa", "nope"], "destinations": "x" * 1000},
+        TODAY,
+    )
+    assert opts["adults"] == 6 and opts["airports"] == ["VIE"] and opts["boards"] == ["ai"]
+    assert opts["beach"] == "egal" and opts["price_limit"] is None and opts["price_mode"] == "per_person"
+    assert opts["date_from"] == "2027-07-01" and opts["date_to"] > opts["date_from"]
+    assert opts["nights_max"] == 10 and opts["providers"] == ["billa"] and len(opts["destinations"]) == 300
+
+
+def test_defaults_four_adults():
+    opts = search.defaults(TODAY)
+    assert opts["adults"] == 4 and opts["date_from"] == "2026-12-22"
+
+
+def test_run_with_saved_pages():
+    pages = {
+        "billa": (FIXTURES / "billa_suche.html").read_text(encoding="utf-8"),
+        "tracker": (FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"),
+    }
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return pages["tracker"] if "urlaubstracker" in url else pages["billa"]
+
+    opts = search.validate(
+        {"date_from": "2027-07-01", "date_to": "2027-08-31", "airports": ["VIE", "GRZ"], "min_stars": 4,
+         "wifi": True, "beach": "nah", "price_limit": 3000, "price_mode": "total", "destinations": "Türkei"},
+        TODAY,
+    )
+    data = search.run(opts, get=get, pause=0)
+    assert data["offers"] and all(o["price_total"] <= 3000 for o in data["offers"])
+    assert any(o["match"] for o in data["offers"]) and len(data["tips"]) == 9
+    assert data["errors"] == {}
+    # the saved page is full (60), so the next pages are asked too, at most 3
+    assert sum("billareisen" in u for u in asked) <= 3

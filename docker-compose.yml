@@ -1,0 +1,79 @@
+# UrlaubsAlarm web app on a Synology (Container Manager → Projekt → Erstellen).
+# Loads the UrlaubsAlarm release given in URLAUBSALARM_REF from GitHub and serves the web app with
+# a live search on port 18766. Settings and the last result: volume urlaubsalarm-data
+# URLAUBSALARM_REF: a release tag (e.g. v0.2.0), "latest" (newest release) or "main" (newest code);
+#   checked every 6 hours, the server restarts by itself when there is a new version.
+# GITHUB_TOKEN: only while the repository is private (a token with read access to the repository).
+services:
+  urlaubsalarm:
+    image: python:3.12-slim
+    container_name: urlaubsalarm
+    restart: unless-stopped
+    ports:
+      - "18766:8080"
+    volumes:
+      - urlaubsalarm-data:/data
+    environment:
+      URLAUBSALARM_REF: latest
+      GITHUB_TOKEN: ""
+      REFRESH_HOURS: "6"
+      TZ: Europe/Vienna
+    mem_limit: 512m
+    command:
+      - sh
+      - -c
+      - |
+        python - <<'EOF'
+        import io, json, os, shutil, subprocess, sys, tarfile, time, urllib.request
+        REPO = "Urtyp50/UrlaubsAlarm"
+        token = os.environ.get("GITHUB_TOKEN", "").strip()
+        def get(url, timeout=120):
+            headers = {"User-Agent": "UrlaubsAlarm-Synology", "Accept": "application/vnd.github+json"}
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout).read()
+        def current_ref():
+            ref = os.environ.get("URLAUBSALARM_REF", "latest").strip() or "latest"
+            if ref == "latest":
+                return json.loads(get(f"https://api.github.com/repos/{REPO}/releases/latest", 60))["tag_name"]
+            if ref == "main":
+                return "main@" + json.loads(get(f"https://api.github.com/repos/{REPO}/commits/main", 60))["sha"][:12]
+            return ref
+        def install(ref):
+            data = get(f"https://api.github.com/repos/{REPO}/tarball/{ref.split('@')[0]}")
+            shutil.rmtree("/tmp/src", ignore_errors=True)
+            with tarfile.open(fileobj=io.BytesIO(data)) as t:
+                t.extractall("/tmp/src", filter="data")
+            root = os.path.join("/tmp/src", os.listdir("/tmp/src")[0])
+            shutil.rmtree("/data/app", ignore_errors=True)
+            shutil.copytree(f"{root}/server", "/data/app")
+            shutil.copytree(f"{root}/custom_components/urlaubsalarm", "/data/app/urlaubsalarm")
+            shutil.copytree(f"{root}/pwa/site", "/data/app/web")
+            shutil.copy(f"{root}/custom_components/urlaubsalarm/frontend/urlaubsalarm-card.js", "/data/app/web/")
+        env = {**os.environ, "URLAUBSALARM_PKG": "/data/app/urlaubsalarm", "WEB_DIR": "/data/app/web", "DATA_DIR": "/data", "PORT": "8080"}
+        running, server = None, None
+        while True:
+            try:
+                ref = current_ref()
+                if ref != running:
+                    print("UrlaubsAlarm", ref, flush=True)
+                    install(ref)
+                    if server:
+                        server.terminate(); server.wait(30)
+                    server = subprocess.Popen([sys.executable, "/data/app/app.py"], env=env)
+                    running = ref
+            except Exception as err:
+                print("Update fehlgeschlagen:", err, flush=True)
+                if server is None and os.path.exists("/data/app/app.py"):
+                    server = subprocess.Popen([sys.executable, "/data/app/app.py"], env=env)  # last installed version
+            if server and server.poll() is not None:
+                print("Server neu gestartet", flush=True)
+                server = subprocess.Popen([sys.executable, "/data/app/app.py"], env=env)
+            for _ in range(360):  # check the server every minute, GitHub every 6 hours
+                time.sleep(60)
+                if server and server.poll() is not None:
+                    break
+        EOF
+
+volumes:
+  urlaubsalarm-data:

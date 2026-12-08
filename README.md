@@ -51,17 +51,23 @@ Gesucht wird alle 6 Stunden. Bei BILLA Reisen werden höchstens 3 Seiten (180 Ho
 2. UrlaubsAlarm installieren, Home Assistant neu starten
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **UrlaubsAlarm**
 
-## Web-App (PWA) fürs Handy
+## Web-App fürs Handy (Docker auf der Synology)
 
-GitHub Actions sucht dreimal am Tag mit den Angaben aus [`pwa/search.json`](pwa/search.json) und veröffentlicht das Ergebnis auf GitHub Pages: **https://urtyp50.github.io/UrlaubsAlarm/**. Im Browser öffnen und „Zum Home-Bildschirm“ wählen. Die Suche änderst du, indem du `pwa/search.json` bearbeitest.
+Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Suchparameter sind dort unter **⚙️ Suche einstellen** änderbar: Reisende, Zeitraum, Nächte, Abflughäfen, Sterne, Verpflegung, WLAN, Strand, Preislimit (pro Person oder gesamt), Wunschziele und Tipps. Der Container sucht dann **live** bei den Anbietern (ca. 10–40 Sekunden) und im Hintergrund alle 6 Stunden noch einmal. Die Einstellungen gelten für alle, die die Web-App dieser Synology öffnen.
 
-Einmalig nötig: GitHub → Settings → Pages → Source: **GitHub Actions**.
+1. Synology: **Container Manager → Projekt → Erstellen**, Name `urlaubsalarm`, Quelle „docker-compose.yml erstellen“, Inhalt von [`docker-compose.yml`](docker-compose.yml) einfügen
+2. Solange das Repository privat ist: bei `GITHUB_TOKEN` einen GitHub-Token mit Lesezugriff auf das Repository eintragen (GitHub → Settings → Developer settings → Fine-grained tokens → Repository access: UrlaubsAlarm, Permissions: Contents *Read-only*)
+3. Im Browser **http://&lt;NAS-IP&gt;:18766** öffnen und „Zum Home-Bildschirm“ wählen
+
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.2.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+
+Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 
 ## Entwicklung
 
 ```sh
-python -m pytest -q          # Leser (ohne Netz, mit gespeicherten Seiten) und HA-Integration
-python pwa/build_data.py     # Web-App-Daten mit pwa/search.json erzeugen (mit Netz)
+python -m pytest -q                                   # Leser, Server-Suche (ohne Netz) und HA-Integration
+DATA_DIR=/tmp/ua WEB_DIR=pwa/site python server/app.py  # Server lokal auf Port 8080 (Karte vorher nach pwa/site kopieren)
 ```
 
-Neue Quelle: Leser in `custom_components/urlaubsalarm/sources/` (Seite → `Offer`-Liste, ohne Home Assistant), gespeicherte Seite in `tests/fixtures/`, Test in `tests/test_parsers.py`, dann im Coordinator und in `pwa/build_data.py` eintragen.
+Neue Quelle: Leser in `custom_components/urlaubsalarm/sources/` (Seite → `Offer`-Liste, ohne Home Assistant), gespeicherte Seite in `tests/fixtures/`, Test in `tests/test_parsers.py`, dann im Coordinator und in `server/search.py` eintragen.
