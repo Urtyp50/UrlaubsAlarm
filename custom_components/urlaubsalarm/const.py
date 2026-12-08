@@ -31,10 +31,14 @@ CONF_MEGA_DISCOUNT = "mega_discount"  # at least this discount in percent
 
 PROVIDER_BILLA = "billa"
 PROVIDER_RESTPLATZBOERSE = "restplatzboerse"
+PROVIDER_HOFER = "hofer"
+PROVIDER_LIDL = "lidl"
 
 PROVIDER_NAMES = {
     PROVIDER_BILLA: "BILLA Reisen / PENNY Reisen",
     PROVIDER_RESTPLATZBOERSE: "restplatzbörse.at",
+    PROVIDER_HOFER: "HOFER REISEN",
+    PROVIDER_LIDL: "Lidl Reisen",
 }
 
 BEACH_ANY = ""
@@ -73,7 +77,7 @@ BOARDS = {
     "ai": "All inclusive",
 }
 
-DEFAULT_PROVIDERS = [PROVIDER_BILLA, PROVIDER_RESTPLATZBOERSE]
+DEFAULT_PROVIDERS = list(PROVIDER_NAMES)  # all of them
 DEFAULT_ADULTS = 4
 DEFAULT_NIGHTS = 7
 DEFAULT_AIRPORTS = ["VIE"]

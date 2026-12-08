@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 import json
 import logging
 
-from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE
+from .const import MAX_PAGES, PROVIDER_BILLA, PROVIDER_HOFER, PROVIDER_LIDL, PROVIDER_NAMES, PROVIDER_RESTPLATZBOERSE
 from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
-from .sources import billa, restplatzboerse, urlaubstracker
+from .sources import billa, hofer, lidl, restplatzboerse, urlaubstracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,9 +56,29 @@ async def _restplatzboerse(fetch: Fetch, search: Search, limit: float | None, mo
     return offers
 
 
+async def _hofer(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+    # one request: the site gives the wanted number of hotels at once (later pages only add 10 each)
+    raw = await fetch(hofer.URL, json_body=hofer.request_body(search), headers=hofer.HEADERS)
+    return hofer.parse(json.loads(raw), search)
+
+
+async def _lidl(fetch: Fetch, search: Search, limit: float | None, mode: str, pause: float) -> list[Offer]:
+    offers: list[Offer] = []
+    reference = None
+    for _ in range(MAX_PAGES):
+        found, reference = lidl.parse(json.loads(await fetch(lidl.search_url(search, reference), headers=lidl.headers())), search)
+        offers += found
+        if not reference or (found and not within_limit(found[-1], limit, mode)):
+            break
+        await asyncio.sleep(pause)
+    return offers
+
+
 PROVIDERS = {
     PROVIDER_BILLA: _billa,
     PROVIDER_RESTPLATZBOERSE: _restplatzboerse,
+    PROVIDER_HOFER: _hofer,
+    PROVIDER_LIDL: _lidl,
 }
 
 

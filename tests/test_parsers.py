@@ -10,7 +10,7 @@ import pytest
 
 from urlaubsalarm.models import board_code, mega_reason, offer_types, tip_types
 from urlaubsalarm import engine
-from urlaubsalarm.sources import billa, restplatzboerse, urlaubstracker
+from urlaubsalarm.sources import billa, hofer, lidl, restplatzboerse, urlaubstracker
 
 SEARCH = Search(
     date_from="2027-07-01", date_to="2027-08-31", adults=4, nights_min=7, nights_max=7,
@@ -220,3 +220,69 @@ def test_mega_deals_ignore_the_filters():
     assert [d[0].price_per_day for d in deals] == [25.38, 35.0]  # cheapest per day first, each once
     as_dict = engine.mega_dict(*deals[1])
     assert as_dict["kind"] == "offer" and as_dict["provider"] == "BILLA Reisen / PENNY Reisen" and as_dict["types"] == ["bade"]
+
+
+def _hofer():
+    return hofer.parse(json.loads((FIXTURES / "hofer_suche.json").read_text(encoding="utf-8")), SEARCH)
+
+
+def test_hofer_request_carries_every_filter():
+    body = hofer.request_body(SEARCH)
+    assert body["startDate"] == "2027-07-01" and body["endDate"] == "2027-08-31"
+    assert body["departureAirports"] == ["VIE", "GRZ"]
+    assert body["roomContainer"][0]["adults"] == 4
+    assert body["duration"] == {"duration": 7, "additionalDurations": [], "type": "NIGHT"}
+    filters = {f["categoryLabel"]: [o["id"] for o in f["selectedOptions"]] for f in body["listOptions"]["filter"]}
+    assert filters["TRAVEL_TYPE"] == ["airTravel"]
+    assert filters["CATEGORY"] == ["4.0", "4.5", "5.0"]
+    assert filters["BOARD"] == ["F", "G", "K"]
+    assert filters["Ausstattung"] == ["facility_wlan"]
+    assert "Lage" not in filters  # only for 'direkt'
+    assert hofer.request_body(Search(date_from="2027-07-01", date_to="2027-08-31", nights_min=7, nights_max=10))[
+        "duration"]["additionalDurations"] == [10, 9, 8]
+
+
+def test_hofer_offers():
+    offers = _hofer()
+    assert len(offers) == 60
+    assert all(fits_search(o, SEARCH) for o in offers)
+    cheapest = min(offers, key=lambda o: o.price_total)
+    assert cheapest.price_total == 2589 and cheapest.adults == 4 and cheapest.nights == 7
+    q = parse_qs(urlparse(cheapest.url).query)
+    assert cheapest.url.startswith(hofer.SITE + "/at/") and q["p_si"] == ["PACKAGE"]
+    assert '"ad":4' in q["p_px"][0]
+
+
+def test_hofer_slug_and_errors():
+    assert hofer.slug("Hotel Bäume & Meer *") == "hotel-baeume-meer"
+    with pytest.raises(ValueError):
+        hofer.parse({"error": "x"}, SEARCH)
+
+
+def _lidl():
+    return lidl.parse(json.loads((FIXTURES / "lidl_suche.json").read_text(encoding="utf-8")), SEARCH)
+
+
+def test_lidl_request_carries_every_filter():
+    query = parse_qs(urlparse(lidl.search_url(SEARCH)).query)["query"][0]
+    for part in ('dateFrom:"2027-07-01"', 'dateTo:"2027-08-31"', "minTravelDuration:7", "maxTravelDuration:7",
+                 'departureAirports:["VIE", "GRZ"]', "adultCount:4", "childrenAges:[]", "selfTravel:false"):
+        assert part in query
+    assert lidl.tags(SEARCH) == ["Pauschalreisen", "min. 4 ★ Sterne", "Halbpension", "All-Inclusive",
+                                 "Ultra All-Inclusive", "WLAN", "Strand"]
+    assert "lastResultReference" in lidl.search_url(SEARCH, "abc")
+
+
+def test_lidl_offers():
+    offers, more = _lidl()
+    assert len(offers) == 63 and more
+    assert all(fits_search(o, SEARCH) for o in offers)
+    cheapest = min(offers, key=lambda o: o.price_total)
+    assert cheapest.price_total == 1276 and cheapest.board == "Ultra All inclusive"
+    assert cheapest.url.startswith("https://www.lidl-reisen.at/product/") and "aC=4" in cheapest.url
+    assert cheapest.departure is None  # Lidl names it only when booking
+
+
+def test_lidl_unexpected_answer_is_an_error():
+    with pytest.raises(ValueError):
+        lidl.parse({"errors": [{"message": "x"}]}, SEARCH)

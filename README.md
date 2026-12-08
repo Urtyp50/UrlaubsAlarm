@@ -17,9 +17,9 @@ Die Schwester von [BierAlarm](https://github.com/Urtyp50/BierAlarm).
 | BILLA Reisen / PENNY Reisen | Die Suche „Flug + Hotel“ von billareisen.at (penny-reisen.at leitet dorthin weiter), mit allen Filtern, nach Preis sortiert | ✅ |
 | restplatzbörse.at | Die Pauschalreise-Suche von restplatzbörse.at über alle Reiseziele der Seite, günstigstes Angebot je Hotel, mit allen Filtern | ✅ |
 | urlaubstracker.at | Deal-Tipps aus dem RSS-Feed. Das sind **Hinweise, keine buchbaren Angebote** für deine Suche. | ✅ |
-| HOFER REISEN | Suche läuft über eine eigene Schnittstelle | geplant |
-| Lidl Reisen | Suche über eine GraphQL-Schnittstelle | geplant |
-| TUI | Suche über eine eigene Schnittstelle | geplant |
+| HOFER REISEN | Die Pauschalreise-Suche „Flug + Hotel“ von hofer-reisen.at, günstigstes Angebot je Hotel, mit allen Filtern (auch „direkt am Strand“) | ✅ |
+| Lidl Reisen | Die Pauschalreise-Suche von lidl-reisen.at, mit allen Filtern. Lidl nennt den Abflughafen erst bei der Buchung, und „direkt am Strand“ kennt Lidl nicht (nur „Strand“). | ✅ |
+| TUI | tui.at sperrt automatische Abfragen seiner Suche. Deshalb ist TUI nicht dabei. | – |
 
 **Nur buchbar:** Übernommen wird ein Angebot nur, wenn die Suche des Anbieters es für genau deine Angaben mit Preis liefert. Danach prüft UrlaubsAlarm selbst noch einmal Sterne, WLAN, Strand, Dauer und Zeitraum. Startseiten-Teaser („z. B. 2 Erwachsene …“) werden nie übernommen. Der Preis ist der Stand der letzten Suche und wird beim Buchen beim Anbieter bestätigt.
 
@@ -75,7 +75,7 @@ Die Web-App läuft als Container auf der Synology, so wie bei BierAlarm. Alle Su
 
 Unter der Ergebnisliste steht die Version, die der Container gerade ausführt.
 
-`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.4.1` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
+`URLAUBSALARM_REF`: `latest` (neuestes Release), ein Release wie `v0.5.0` oder `main` (neuester Code). Der Container prüft alle 6 Stunden auf eine neue Version und startet den Server dann selbst neu. Einstellungen und das letzte Ergebnis liegen im Volume `urlaubsalarm-data`.
 
 Für unterwegs: die Synology-Freigabe über HTTPS (Reverse Proxy in DSM: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy, Ziel `localhost:18766`). Benachrichtigungen im Browser gibt es nur über HTTPS.
 
