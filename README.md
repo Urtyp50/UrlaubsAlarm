@@ -2,7 +2,7 @@
 
 # UrlaubsAlarm
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Tests](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml/badge.svg)](https://github.com/Urtyp50/UrlaubsAlarm/actions/workflows/tests.yml)
 
@@ -52,6 +52,7 @@ Bucht ihr getrennt, gibt es keinen Pauschalreise-Schutz: Fällt der Flug aus, mu
 - **Filter**: Mindest-Sterne, Verpflegung (Frühstück, Halbpension, Vollpension, All inclusive), WLAN, Strand (egal / am Strand oder in Strandnähe / direkte Strandlage)
 - **Reiseart**: Badeurlaub, Städtetrip, Kultur & Rundreise, Fernreise, Wellness, Winter & Ski (keine Auswahl = alle). Jedes Angebot und jeder Tipp wird nach Ziel, Hotel und den Kategorien von urlaubstracker.at eingeordnet. Die Pauschalreisen von BILLA und restplatzbörse.at sind fast immer Badeurlaub, Städtetrips und Kultur kommen vor allem über die Tipps.
 - **Mega-Deals**: 3 Banner ganz oben (weitere, bis zu 12, lassen sich ausklappen), **unabhängig von Reiseart, Preislimit und Wunschzielen**. Ein Mega-Deal kostet höchstens X € pro Person und Tag (Standard 40 €) oder hat mindestens Y % Rabatt (Standard 40 %), dazu „Schnapper“ und „Preisfehler“ von urlaubstracker.at. Die Chips im Banner wählen die Reiseart der gezeigten Deals. Jeder Mega-Deal wird einmal gemeldet. 0 schaltet die jeweilige Grenze aus.
+- **Badewetter**: Ein Badeurlaub kommt nur dann als Mega-Deal, wenn am Urlaubsort in den Reisetagen auch Badewetter ist: im Schnitt mindestens 24 °C am Tag und höchstens 40 % Regentage (ab 2 mm). Bei einer Abreise in den nächsten 16 Tagen zählt die Wettervorhersage, sonst das Wetter derselben Tage im Vorjahr. Das Banner zeigt die Temperatur (z. B. „☀️ 31 °C (Vorjahr)“). Das Wetter kommt von [Open-Meteo](https://open-meteo.com/) (kostenlos, ohne Schlüssel). Lässt sich der Ort oder sein Wetter nicht finden, bleibt der Deal stehen, nur ohne Temperatur. Städte-, Kultur-, Ski- und Wellnessreisen sowie die Tipps von urlaubstracker.at werden nicht geprüft.
 - **Preislimit**: wahlweise **pro Person** oder **für alle zusammen**. Teurere Angebote werden nicht angezeigt.
 - **Wunschziele** (z. B. `Kreta, Dubai, Glasgow`): Dort wird **zusätzlich gezielt gesucht**, damit sie auch erscheinen, wenn sie teurer sind als die günstigsten Reisen der allgemeinen Suche. Und es gibt Alarm, sobald dort ein Angebot im Limit auftaucht. Ohne Wunschziel, aber mit Preislimit: Alarm für jedes Angebot im Limit. Tipps lösen nur bei einem Wunschziel Alarm aus.
   - Sammelnamen, die kein Anbieter als ein Ziel kennt, stehen für ihre Orte, auch mit Tippfehler: `Griechische Inseln` (Kreta, Rhodos, Kos, Korfu, Zakynthos, Kefalonia, Santorin, Mykonos), `Kanarische Inseln`, `Karibik`, `Emirate`. Gesucht wird dann auf jeder dieser Inseln, Alarm gibt es für jede.
@@ -74,19 +75,25 @@ Bei restplatzbörse.at und TUI wirkt der Verpflegungs-Filter als „mindestens�
 
 ## Installation
 
-1. HACS → ⋮ → Benutzerdefinierte Repositories → `https://github.com/Urtyp50/UrlaubsAlarm`, Typ *Integration*
-2. UrlaubsAlarm installieren, Home Assistant neu starten
-3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **UrlaubsAlarm**
+UrlaubsAlarm gibt es im **Marketplace** von Home Assistant (ab Home Assistant 2026.11, ersetzt HACS):
+
+1. **Einstellungen → Marketplace**, nach **UrlaubsAlarm** suchen
+2. **Installieren** wählen und bestätigen; die Einrichtung öffnet sich danach von selbst, ohne Neustart
+3. Später einrichten: Einstellungen → Geräte & Dienste → Integration hinzufügen → **UrlaubsAlarm**
+
+Updates kommen ebenfalls über den Marketplace; danach Home Assistant neu starten (eine Reparaturmeldung erinnert daran). Wer UrlaubsAlarm früher über HACS installiert hatte, muss nichts tun: Home Assistant übernimmt es beim Update auf 2026.11 automatisch in den Marketplace.
+
+Ältere Home-Assistant-Versionen (ab 2025.8): `urlaubsalarm.zip` aus dem [neuesten Release](https://github.com/Urtyp50/UrlaubsAlarm/releases/latest) nach `config/custom_components/urlaubsalarm/` entpacken, Home Assistant neu starten und die Integration wie in Schritt 3 hinzufügen.
 
 ## Dashboard-Karte
 
-Die Karte `custom:urlaubsalarm-card` kommt mit der Integration über HACS mit, es muss keine Ressource eingetragen werden. Sie findet ihre Sensoren selbst und steht auch in der Kartenauswahl des Dashboards („UrlaubsAlarm“):
+Die Karte `custom:urlaubsalarm-card` kommt mit der Integration mit, es muss keine Ressource eingetragen werden. Sie findet ihre Sensoren selbst und steht auch in der Kartenauswahl des Dashboards („UrlaubsAlarm“):
 
 ```yaml
 type: custom:urlaubsalarm-card
 ```
 
-Sie zeigt oben die Mega-Deals (aus beiden Bereichen), darunter die Reiter **Pauschalreise** und **Flug + Hotel** (die Wahl wird gemerkt), deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, ein Schnellfilter nach Land, Region oder Ort mit Vorschlägen beim Tippen (z. B. „Dubai“ oder „Schottland“; Groß-/Kleinschreibung und Akzente egal), dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
+Sie zeigt oben die Mega-Deals (aus beiden Bereichen, Badeurlaube nur mit Badewetter), darunter die Reiter **Pauschalreise** und **Flug + Hotel** (die Wahl wird gemerkt), deine Suche, alle buchbaren Angebote mit Bild, Sternen, Verpflegung, Termin, Preis pro Person und gesamt, sortierbar nach Preis, Bewertung, Sternen oder Abreise, ein Schnellfilter nach Land, Region oder Ort mit Vorschlägen beim Tippen (z. B. „Dubai“ oder „Schottland“; Groß-/Kleinschreibung und Akzente egal), dazu „nur Alarme“ und die Tipps von urlaubstracker.at. Ganz unten steht die Versionsnummer.
 
 ## Web-App fürs Handy (Docker auf der Synology)
 

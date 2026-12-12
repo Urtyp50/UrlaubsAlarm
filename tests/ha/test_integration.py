@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.urlaubsalarm.const import DOMAIN, EVENT_MEGA_DEAL, EVENT_NEW_OFFER
+from custom_components.urlaubsalarm import weather
 from custom_components.urlaubsalarm.sources import hofer, lidl, restplatzboerse, ryanair, urlaubstracker
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
@@ -62,6 +63,11 @@ def mock_pages(aioclient_mock):
     aioclient_mock.get(ryanair.AIRPORTS_URL, text=(FIXTURES / "ryanair_airports.json").read_text(encoding="utf-8"))
     aioclient_mock.get(ryanair.FARES_URL, text=(FIXTURES / "ryanair_fares.json").read_text(encoding="utf-8"))
     aioclient_mock.get(urlaubstracker.URL, text=(FIXTURES / "urlaubstracker_feed.xml").read_text(encoding="utf-8"))
+    # beach weather of the mega deals: warm and dry everywhere
+    aioclient_mock.get(weather.GEOCODE_URL, text='{"results": [{"country": "Türkei", "latitude": 36.77, "longitude": 31.39}]}')
+    warm = '{"daily": {"temperature_2m_max": [30, 31, 32], "precipitation_sum": [0, 0, 0]}}'
+    aioclient_mock.get(weather.FORECAST_URL, text=warm)
+    aioclient_mock.get(weather.ARCHIVE_URL, text=warm)
     return aioclient_mock
 
 

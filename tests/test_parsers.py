@@ -301,6 +301,59 @@ def test_mega_deals_ignore_the_filters():
     assert as_dict["kind"] == "offer" and as_dict["provider"] == "BILLA Reisen / PENNY Reisen" and as_dict["types"] == ["bade"]
 
 
+def test_weather_addresses_and_rules():
+    from datetime import date
+    from urlaubsalarm import weather
+
+    assert weather.is_beach_holiday(["bade"]) and weather.is_beach_holiday(["fern", "bade"])
+    assert not weather.is_beach_holiday(["stadt", "bade"]) and not weather.is_beach_holiday(["ski"])
+    assert weather.place_names("Türkei, Türkische Riviera, Side") == ["Side", "Türkische Riviera", "Türkei"]
+    hits = {"results": [{"country": "Italien", "latitude": 1, "longitude": 2}, {"country": "Türkei", "latitude": 36.77, "longitude": 31.39}]}
+    assert weather.parse_geocode(hits, "Turkei") == (36.77, 31.39)  # case and accents do not matter
+    assert weather.parse_geocode(hits, "Kroatien") is None
+    today = date(2026, 12, 12)
+    url, source = weather.weather_url(36.77, 31.39, date(2026, 12, 20), date(2027, 1, 3), today)
+    assert source == "Vorhersage" and "api.open-meteo.com" in url and "end_date=2026-12-27" in url  # 16 days ahead at most
+    url, source = weather.weather_url(36.77, 31.39, date(2027, 7, 1), date(2027, 7, 8), today)
+    assert source == "Vorjahr" and "archive-api" in url and "start_date=2026-07-01" in url
+    warm = weather.parse_weather({"daily": {"temperature_2m_max": [30, 32, None, 31], "precipitation_sum": [0, 5, 0, 0]}}, "Vorjahr")
+    assert warm == {"temp": 31.0, "rainy_days": 1, "days": 3, "source": "Vorjahr"} and weather.is_beach_weather(warm)
+    wet = weather.parse_weather({"daily": {"temperature_2m_max": [28, 28], "precipitation_sum": [9, 0]}}, "Vorhersage")
+    assert not weather.is_beach_weather(wet)  # warm, but half of the days rainy
+    assert weather.parse_weather({"daily": {}}, "Vorjahr") is None
+
+
+def test_mega_beach_deals_only_with_beach_weather():
+    from datetime import date
+
+    engine._PLACES.clear()
+    asked = []
+
+    async def fetch(url, *, json_body=None, headers=None):
+        asked.append(url)
+        if "geocoding" in url:
+            if "Side" in url:
+                return json.dumps({"results": [{"country": "Türkei", "latitude": 36.77, "longitude": 31.39}]})
+            if "Kreta" in url:
+                return json.dumps({"results": [{"country": "Griechenland", "latitude": 35.2, "longitude": 24.9}]})
+            raise OSError("nicht erreichbar")
+        warm = "36.77" in url
+        return json.dumps({"daily": {"temperature_2m_max": [31] * 8 if warm else [15] * 8, "precipitation_sum": [0] * 8}})
+
+    side = _pkg(price_per_person=200)  # beach holiday, warm
+    crete = _pkg(price_per_person=210, location="Griechenland, Kreta", start_date="2027-01-10")  # beach holiday, too cold
+    lost = _pkg(price_per_person=220, location="Nirgendwo, Irgendwo", url="https://x/lost")  # weather unknown: stays, without weather
+    rome = _pkg(price_per_person=230, location="Italien, Rom", hotel="Hotel Centrale", url="https://x/rome")  # city trip: no weather check
+    tip = _tip("Zypern: 8 Tage im Top-Apartment & Flug nur 203 €", price=203)
+    deals = _run(engine.mega_deals(fetch, [side, crete, lost, rome], [tip], 40, 40, date(2026, 12, 12)))
+    names = [d.get("location") or d.get("title") for d in deals]
+    assert "Griechenland, Kreta" not in names
+    assert names == ["Türkei, Türkische Riviera, Side", tip.title, "Nirgendwo, Irgendwo", "Italien, Rom"]  # cheapest per day first
+    assert deals[0]["weather"] == {"temp": 31.0, "rainy_days": 0, "days": 8, "source": "Vorjahr"}
+    assert "weather" not in deals[2] and "weather" not in deals[3]
+    assert not any("Rom" in u for u in asked)
+
+
 def _hofer():
     return hofer.parse(json.loads((FIXTURES / "hofer_suche.json").read_text(encoding="utf-8")), SEARCH)
 
