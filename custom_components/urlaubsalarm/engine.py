@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import date
 import json
 import logging
 
@@ -32,6 +33,7 @@ from .const import (
 from .models import Offer, Search, Tip, fits_search, fits_types, mega_reason, within_limit
 from .places import Place
 from . import places as wishes
+from . import weather
 from .sources import billa, hofer, lidl, restplatzboerse, ryanair, urlaubstracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -316,21 +318,103 @@ def source_name(key: str) -> str:
 
 
 MEGA_MAX = 12  # kept for the card, which shows the best 3 of the chosen travel type
+MEGA_WEATHER_CHECKS = 30  # beach holidays whose weather is looked up per search, cheapest first
 
 
-def mega(offers: list[Offer], tips: list[Tip], per_day: float | None, discount: int | None) -> list[tuple[Offer | Tip, str]]:
+def mega(
+    offers: list[Offer], tips: list[Tip], per_day: float | None, discount: int | None, limit: int | None = MEGA_MAX,
+) -> list[tuple[Offer | Tip, str]]:
     """Mega deals among everything found, whatever the filters: cheapest per day first."""
     found: dict[str, tuple[Offer | Tip, str]] = {}
     for item in [*offers, *tips]:
         reason = mega_reason(item, per_day, discount)
         if reason and item.id not in found:
             found[item.id] = (item, reason)
-    return sorted(found.values(), key=lambda x: x[0].price_per_day or 9999)[:MEGA_MAX]
+    deals = sorted(found.values(), key=lambda x: x[0].price_per_day or 9999)
+    return deals[:limit] if limit else deals
 
 
-def mega_dict(item: Offer | Tip, reason: str) -> dict:
-    """One mega deal for the card: an offer or a tip, with the reason."""
+_PLACES: dict[str, tuple[float, float] | None] = {}  # location -> coordinates, kept between searches
+
+
+async def _coordinates(fetch: Fetch, offer: Offer) -> tuple[float, float] | None:
+    if offer.coordinates and len(offer.coordinates) == 2:
+        return float(offer.coordinates[0]), float(offer.coordinates[1])
+    key = offer.location or ""
+    if key not in _PLACES:
+        names = weather.place_names(offer.location)
+        country = names[-1] if len(names) > 1 else None
+        found = None
+        for name in names:
+            found = weather.parse_geocode(json.loads(await fetch(weather.geocode_url(name))), country)
+            if found:
+                break
+        if len(_PLACES) > 2000:
+            _PLACES.clear()
+        _PLACES[key] = found
+    return _PLACES[key]
+
+
+async def beach_weather(fetch: Fetch, offer: Offer, today: date, cache: dict | None = None) -> dict | None:
+    """The weather at the offer's destination during the trip, or None when it cannot be told."""
+    days = weather.trip_days(offer)
+    if not days:
+        return None
+    try:
+        where = await _coordinates(fetch, offer)
+        if not where:
+            return None
+        url, source = weather.weather_url(*where, *days, today)
+        if cache is not None and url in cache:
+            return cache[url]
+        found = weather.parse_weather(json.loads(await fetch(url)), source)
+    except Exception as err:  # noqa: BLE001 - no weather is no reason to drop a deal
+        _LOGGER.debug("Wetter für %s: %s", offer.location, err)
+        return None
+    if cache is not None:
+        cache[url] = found
+    return found
+
+
+async def mega_deals(
+    fetch: Fetch, offers: list[Offer], tips: list[Tip], per_day: float | None, discount: int | None, today: date,
+) -> list[dict]:
+    """The mega deals for the card; a beach holiday only with beach weather at the destination.
+
+    Beach holidays get the forecast (or last year's weather) for the days of the trip and are left out
+    when it is too cold or too rainy. When the weather cannot be found the deal stays, without it.
+    """
+    deals = mega(offers, tips, per_day, discount, limit=None)
+    beach = [i for i, _ in deals if isinstance(i, Offer) and weather.is_beach_holiday(i.types)][:MEGA_WEATHER_CHECKS]
+    cache: dict[str, dict | None] = {}
+    gate = asyncio.Semaphore(6)  # a few at a time: quick, and polite to the free weather service
+
+    async def one(item: Offer) -> dict | None:
+        async with gate:
+            return await beach_weather(fetch, item, today, cache)
+
+    found = dict(zip([i.id for i in beach], await asyncio.gather(*(one(i) for i in beach))))
+    kept: list[dict] = []
+    for item, reason in deals:
+        if isinstance(item, Offer) and weather.is_beach_holiday(item.types):
+            if item.id not in found:
+                continue  # beyond the looked-up ones: unchecked beach holidays are not shown
+            w = found[item.id]
+            if w and not weather.is_beach_weather(w):
+                continue
+            kept.append(mega_dict(item, reason, w))
+        else:
+            kept.append(mega_dict(item, reason))
+        if len(kept) >= MEGA_MAX:
+            break
+    return kept
+
+
+def mega_dict(item: Offer | Tip, reason: str, weather_found: dict | None = None) -> dict:
+    """One mega deal for the card: an offer or a tip, with the reason (and the beach weather)."""
     data = item.as_dict()
+    if weather_found:
+        data["weather"] = weather_found
     if isinstance(item, Offer):
         data["provider"] = PROVIDER_NAMES.get(item.provider, item.provider)
         data["kind"] = "offer"

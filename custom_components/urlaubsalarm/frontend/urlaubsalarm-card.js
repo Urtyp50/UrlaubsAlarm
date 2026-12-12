@@ -3,7 +3,7 @@
  * Home Assistant: type "custom:urlaubsalarm-card" (finds the sensors by itself).
  * Web app: element.setData({offers, tips, search, updated, errors}).
  */
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 
 /* for the quick filter: lower case, without accents ("Málaga" = "malaga") */
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").toLowerCase().trim();
@@ -244,6 +244,10 @@ class UrlaubsAlarmCard extends HTMLElement {
     const chips = present.length > 1
       ? `<div class="mtypes">${["", ...present].map((t) => `<button class="mt ${t === this._megaType ? "on" : ""}" data-mt="${t}">${t ? esc(TYPES[t]) : "Alle"}</button>`).join("")}</div>`
       : "";
+    // beach weather during the trip: forecast, or the same days last year
+    const weather = (w) => w && Number.isFinite(+w.temp)
+      ? ` · ☀️ ${esc(Math.round(+w.temp))} °C <span title="${w.source === "Vorhersage" ? "Wettervorhersage für die Reisetage" : "Wetter derselben Tage im Vorjahr"}">(${esc(w.source)})</span>`
+      : "";
     const banner = (m) => {
       const url = safeUrl(m.url);
       const what = m.kind === "offer"
@@ -252,7 +256,7 @@ class UrlaubsAlarmCard extends HTMLElement {
       return `<a class="promo" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ""}>
         <span class="fire">🔥</span>
         <span class="pt"><b>${esc(m.hotel || m.title)}</b>
-          <em>${(m.types || []).map((t) => esc(TYPES[t] || t)).join(" · ")}${m.location ? ` · ${esc(m.location)}` : ""}</em>
+          <em>${(m.types || []).map((t) => esc(TYPES[t] || t)).join(" · ")}${m.location ? ` · ${esc(m.location)}` : ""}${weather(m.weather)}</em>
           <em>${what}</em></span>
         <span class="why">${esc(m.reason)}</span></a>`;
     };

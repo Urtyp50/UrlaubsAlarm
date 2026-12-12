@@ -149,7 +149,9 @@ class UrlaubsAlarmCoordinator(DataUpdateCoordinator[UrlaubData]):
                 offers += [Offer(**c) for c in last.get(name) or []]
         all_tips = result.tips if result.tips is not None else [Tip(**t) for t in last.get(engine.TIPS) or []]
         data.tips = engine.select_tips(all_tips, search.travel_types)
-        data.mega = [engine.mega_dict(i, r) for i, r in engine.mega(offers, all_tips, self.mega_per_day, self.mega_discount)]
+        data.mega = await engine.mega_deals(
+            self._fetch, offers, all_tips, self.mega_per_day, self.mega_discount, dt_util.now().date()
+        )
         data.errors = {engine.source_name(k): v for k, v in result.errors.items()}
         data.places = result.places
 

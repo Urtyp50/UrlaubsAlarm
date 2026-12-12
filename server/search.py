@@ -172,14 +172,16 @@ def run(opts: dict[str, Any], get=_get, pause: float = 1.5) -> dict[str, Any]:
             result = loop.run_until_complete(
                 engine.run(fetch, search, opts.get("providers", []), bool(opts.get("tips", True)), limit, mode, pause)
             )
+            found = [o for offers in result.offers.values() for o in offers]
+            mega = loop.run_until_complete(
+                engine.mega_deals(fetch, found, result.tips or [], opts.get("mega_per_day"), opts.get("mega_discount"), date.today())
+            )
         finally:
             loop.close()
         errors = {engine.source_name(k): v for k, v in result.errors.items()}
         places = result.places
-        found = [o for offers in result.offers.values() for o in offers]
         kept = engine.select(found, search, limit, mode)
         tips = engine.select_tips(result.tips or [], search.travel_types)
-        mega = [engine.mega_dict(i, r) for i, r in engine.mega(found, result.tips or [], opts.get("mega_per_day"), opts.get("mega_discount"))]
 
     return {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
