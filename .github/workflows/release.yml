@@ -28,4 +28,4 @@ jobs:
           make_latest: true
           files: urlaubsalarm.zip
           fail_on_unmatched_files: true
-          body: Integration für Home Assistant. Installieren oder aktualisieren über HACS bzw. den Marketplace.
+          body: Integration für Home Assistant. Installieren oder aktualisieren über den Marketplace (Einstellungen → Marketplace, ab Home Assistant 2026.11).
