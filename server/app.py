@@ -14,7 +14,6 @@ Only the Python standard library is used. Settings and the last result are kept 
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import hmac
 import json
 import logging
 import mimetypes
@@ -30,7 +29,6 @@ WEB_DIR = Path(os.environ.get("WEB_DIR", Path(__file__).parent / "web")).resolve
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 PORT = int(os.environ.get("PORT", "8080"))
 REFRESH_HOURS = float(os.environ.get("REFRESH_HOURS", "6"))
-SETTINGS_TOKEN = os.environ.get("SETTINGS_TOKEN", "").strip()  # empty: saving needs no token (home network)
 MIN_FRESH_SECONDS = 120  # a new search at most every 2 minutes per setting, protects the providers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -153,10 +151,6 @@ class Handler(BaseHTTPRequestHandler):
         # a browser sends a text/plain form without a preflight: only JSON is accepted, so other sites cannot save
         if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
             return self._json({"error": "Content-Type muss application/json sein"}, 415)
-        if SETTINGS_TOKEN:
-            given = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
-            if not hmac.compare_digest(given.encode(), SETTINGS_TOKEN.encode()):
-                return self._json({"error": "Anmeldung nötig"}, 401)
         length = int(self.headers.get("Content-Length") or 0)
         if length > 20000:
             return self._json({"error": "zu groß"}, 413)

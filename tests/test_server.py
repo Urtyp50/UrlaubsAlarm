@@ -124,7 +124,7 @@ def test_flight_hotel_in_the_web_app():
     assert search.validate({"luggage": "x", "transfer": -5}, TODAY)["luggage"] == 35
 
 
-def test_saving_settings_needs_json_and_the_token_when_set(tmp_path, monkeypatch):
+def test_saving_settings_needs_json(tmp_path, monkeypatch):
     import json
     import threading
     import urllib.error
@@ -138,11 +138,8 @@ def test_saving_settings_needs_json_and_the_token_when_set(tmp_path, monkeypatch
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/api/settings"
 
-    def post(body: bytes, ctype: str, token=None) -> int:
-        headers = {"Content-Type": ctype}
-        if token is not None:
-            headers["Authorization"] = f"Bearer {token}"
-        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    def post(body: bytes, ctype: str) -> int:
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": ctype}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=5) as resp:
                 return resp.status
@@ -151,15 +148,11 @@ def test_saving_settings_needs_json_and_the_token_when_set(tmp_path, monkeypatch
 
     try:
         payload = json.dumps({"adults": 2}).encode()
-        # no token set: JSON is saved, a text/plain request (what a foreign web page can send) is refused
-        monkeypatch.setattr(app, "SETTINGS_TOKEN", "")
+        # a text/plain request (what a foreign web page can send) is refused, JSON is saved
         assert post(payload, "text/plain") == 415
+        assert not (tmp_path / "settings.json").exists()
         assert post(payload, "application/json; charset=utf-8") == 200
-        # token set: missing or wrong token is refused
-        monkeypatch.setattr(app, "SETTINGS_TOKEN", "geheim")
-        assert post(payload, "application/json") == 401
-        assert post(payload, "application/json", "falsch") == 401
-        assert post(payload, "application/json", "geheim") == 200
+        assert json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))["adults"] == 2
     finally:
         httpd.shutdown()
         httpd.server_close()

@@ -16,7 +16,6 @@ services:
     environment:
       URLAUBSALARM_REF: latest
       GITHUB_TOKEN: ""
-      SETTINGS_TOKEN: ""  # optional: if set, saving the search needs "Authorization: Bearer <token>" (use it when the port is reachable from the internet)
       REFRESH_HOURS: "6"
       TZ: Europe/Vienna
     mem_limit: 512m
