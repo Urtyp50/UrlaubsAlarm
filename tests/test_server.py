@@ -122,3 +122,27 @@ def test_flight_hotel_in_the_web_app():
     assert o["price_total"] == round(o["flight"]["price"] + o["hotel_price"] + 100, 2)
     assert data["search"]["luggage"] == 0 and data["search"]["transfer"] == 100
     assert search.validate({"luggage": "x", "transfer": -5}, TODAY)["luggage"] == 35
+
+
+def test_saving_settings_needs_json(tmp_path, monkeypatch):
+    import io
+    import json
+
+    import app
+
+    monkeypatch.setattr(app, "DATA_DIR", tmp_path)
+
+    def post(body: bytes, ctype: str) -> int:
+        """One request through the handler, without a socket (blocked in the Home Assistant tests)."""
+        head = f"POST /api/settings HTTP/1.1\r\nHost: x\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\n\r\n"
+        handler = app.Handler.__new__(app.Handler)
+        handler.rfile, handler.wfile = io.BytesIO(head.encode() + body), io.BytesIO()
+        handler.handle_one_request()
+        return int(handler.wfile.getvalue().split()[1])
+
+    payload = json.dumps({"adults": 2}).encode()
+    # a text/plain request (what a foreign web page can send) is refused, JSON is saved
+    assert post(payload, "text/plain") == 415
+    assert not (tmp_path / "settings.json").exists()
+    assert post(payload, "application/json; charset=utf-8") == 200
+    assert json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))["adults"] == 2

@@ -127,9 +127,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/offers":
             try:
                 return self._json(result(fresh="fresh=1" in query.split("&")))
-            except Exception as err:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 _LOG.exception("Suche fehlgeschlagen")
-                return self._json({"error": str(err)}, 500)
+                return self._json({"error": "Suche fehlgeschlagen, siehe Container-Log"}, 500)
         if path == "/api/health":
             return self._json({"ok": True, "version": search.VERSION})
         file = (WEB_DIR / (path.lstrip("/") or "index.html")).resolve()
@@ -148,6 +148,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if self.path.split("?")[0] != "/api/settings":
             return self._send(404, b"Nicht gefunden", "text/plain; charset=utf-8")
+        # a browser sends a text/plain form without a preflight: only JSON is accepted, so other sites cannot save
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+            return self._json({"error": "Content-Type muss application/json sein"}, 415)
         length = int(self.headers.get("Content-Length") or 0)
         if length > 20000:
             return self._json({"error": "zu groß"}, 413)

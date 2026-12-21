@@ -21,7 +21,7 @@ jobs:
 
       # fixed versions: a new Home Assistant release should not turn the tests red by itself
       - name: Pakete
-        run: pip install "pytest-homeassistant-custom-component==0.13.375" "home-assistant-frontend==20260930.5"
+        run: pip install "pytest-homeassistant-custom-component==0.13.375" "home-assistant-frontend==20260930.5" "habluetooth==7.3.0"
 
       - name: Tests (Leser und Home-Assistant-Integration)
         run: python -m pytest -q -p no:cacheprovider
