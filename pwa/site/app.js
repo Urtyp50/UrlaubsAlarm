@@ -24,9 +24,13 @@ boxes("flight_hotel", FLIGHT_HOTEL, "providers");
 boxes("airports", AIRPORTS, "airports");
 boxes("boards", BOARDS, "boards");
 
-/* Austrian school holidays, as published by the Bildungsministerium:
+/* Austrian school holidays: [name, first day, last day, states, note].
+   2026/27 as published by the Bildungsministerium:
    https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html
-   [name, first day, last day, states]. 2027/28 is not published yet: add it here when it is. */
+   2027/28 worked out from Schulzeitgesetz 1985 § 2 (RIS), which gives the same dates for 2026/27.
+   Semesterferien may be moved by a week per state (§ 2 Abs. 2a, ordinance before the year before):
+   2026/27 Salzburg, Tirol, Vorarlberg (BGBl. II 343, 322 and 297/2025). None for 2027/28 yet (checked
+   22.12.2026, deadline 31.12.2026): their week is the one of the law, marked as preliminary. */
 const STATES = { B: "Burgenland", K: "Kärnten", N: "Niederösterreich", O: "Oberösterreich", S: "Salzburg", St: "Steiermark", T: "Tirol", V: "Vorarlberg", W: "Wien" };
 const ALL = Object.keys(STATES);
 const HOLIDAYS = [
@@ -39,6 +43,16 @@ const HOLIDAYS = [
   ["Pfingsten 2027", "2027-05-15", "2027-05-17", ALL],
   ["Sommer 2027", "2027-07-03", "2027-09-05", ["B", "N", "W"]],
   ["Sommer 2027", "2027-07-10", "2027-09-12", ["K", "O", "S", "St", "T", "V"]],
+  ["Herbst 2027", "2027-10-27", "2027-10-31", ALL],
+  ["Weihnachten 27/28", "2027-12-24", "2028-01-06", ALL],
+  ["Semester 2028", "2028-02-07", "2028-02-12", ["N", "W"]],
+  ["Semester 2028", "2028-02-14", "2028-02-19", ["B", "K"]],
+  ["Semester 2028", "2028-02-14", "2028-02-19", ["S", "T", "V"], "vorläufig"],
+  ["Semester 2028", "2028-02-21", "2028-02-26", ["O", "St"]],
+  ["Ostern 2028", "2028-04-08", "2028-04-17", ALL],
+  ["Pfingsten 2028", "2028-06-03", "2028-06-05", ALL],
+  ["Sommer 2028", "2028-07-01", "2028-09-03", ["B", "N", "W"]],
+  ["Sommer 2028", "2028-07-08", "2028-09-10", ["K", "O", "S", "St", "T", "V"]],
 ];
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shift = (s, days) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + days); return iso(d); };
@@ -57,13 +71,14 @@ function showHolidays() {
   box.replaceChildren();
   const today = iso(new Date());
   const day = (s) => s.split("-").reverse().slice(0, 2).map(Number).join(".") + ".";
-  for (const [name, first, last, states] of HOLIDAYS) {
+  for (const [name, first, last, states, note] of HOLIDAYS) {
     if (!stateSelect.value || !states.includes(stateSelect.value)) continue;
     let [from, to] = withWeekend(first, last);
     if (to <= today) continue;  // over
     if (from < today) from = today;  // already running: from today
     const b = Object.assign(document.createElement("button"), { type: "button", className: "chip btn" });
-    b.innerHTML = `<span>${name}</span><small>${day(from)} – ${day(to)}</small>`;
+    b.innerHTML = `<span>${name}</span><small>${day(from)} – ${day(to)}${note ? ` · ${note}` : ""}</small>`;
+    if (note) b.title = "Kann sich noch um eine Woche verschieben";
     b.classList.toggle("on", form.elements.date_from.value === from && form.elements.date_to.value === to);
     b.addEventListener("click", () => {
       form.elements.date_from.value = from;
@@ -73,7 +88,7 @@ function showHolidays() {
     box.append(b);
   }
   document.getElementById("holidays_hint").textContent = stateSelect.value
-    ? (box.children.length ? "Tipp setzt Abflug und Rückkehr (mit dem Wochenende davor und danach). Gespeichert wird mit „Suchen“." : "Keine bekannten Ferien mehr für dieses Schuljahr.")
+    ? (box.children.length ? "Tipp setzt Abflug und Rückkehr (mit dem Wochenende davor und danach). Gespeichert wird mit „Suchen“." : "Keine bekannten Ferien mehr.")
     : "Bundesland wählen: ein Tipp auf die Ferien setzt Abflug und Rückkehr.";
 }
 stateSelect.addEventListener("change", () => {
