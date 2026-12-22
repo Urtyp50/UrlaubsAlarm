@@ -24,6 +24,99 @@ boxes("flight_hotel", FLIGHT_HOTEL, "providers");
 boxes("airports", AIRPORTS, "airports");
 boxes("boards", BOARDS, "boards");
 
+/* Austrian school holidays, as published by the Bildungsministerium:
+   https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html
+   [name, first day, last day, states]. 2027/28 is not published yet: add it here when it is. */
+const STATES = { B: "Burgenland", K: "Kärnten", N: "Niederösterreich", O: "Oberösterreich", S: "Salzburg", St: "Steiermark", T: "Tirol", V: "Vorarlberg", W: "Wien" };
+const ALL = Object.keys(STATES);
+const HOLIDAYS = [
+  ["Herbst 2026", "2026-10-27", "2026-10-31", ALL],
+  ["Weihnachten", "2026-12-24", "2027-01-06", ALL],
+  ["Semester 2027", "2027-02-01", "2027-02-06", ["N", "W"]],
+  ["Semester 2027", "2027-02-08", "2027-02-13", ["B", "K"]],
+  ["Semester 2027", "2027-02-15", "2027-02-20", ["O", "S", "St", "T", "V"]],
+  ["Ostern 2027", "2027-03-20", "2027-03-29", ALL],
+  ["Pfingsten 2027", "2027-05-15", "2027-05-17", ALL],
+  ["Sommer 2027", "2027-07-03", "2027-09-05", ["B", "N", "W"]],
+  ["Sommer 2027", "2027-07-10", "2027-09-12", ["K", "O", "S", "St", "T", "V"]],
+];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const shift = (s, days) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + days); return iso(d); };
+/* the free weekend days next to the holidays belong to them (Semesterferien Mo–Sa: from Saturday to Sunday) */
+function withWeekend(from, to) {
+  while ([0, 6].includes(new Date(`${shift(from, -1)}T12:00:00`).getDay())) from = shift(from, -1);
+  while ([0, 6].includes(new Date(`${shift(to, 1)}T12:00:00`).getDay())) to = shift(to, 1);
+  return [from, to];
+}
+const stateSelect = document.getElementById("state");
+for (const [k, v] of Object.entries(STATES)) stateSelect.append(new Option(v, k));
+try { stateSelect.value = localStorage.getItem("ua_state") || ""; } catch { /* no storage */ }
+
+function showHolidays() {
+  const box = document.getElementById("holidays");
+  box.replaceChildren();
+  const today = iso(new Date());
+  const day = (s) => s.split("-").reverse().slice(0, 2).map(Number).join(".") + ".";
+  for (const [name, first, last, states] of HOLIDAYS) {
+    if (!stateSelect.value || !states.includes(stateSelect.value)) continue;
+    let [from, to] = withWeekend(first, last);
+    if (to <= today) continue;  // over
+    if (from < today) from = today;  // already running: from today
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "chip btn" });
+    b.innerHTML = `<span>${name}</span><small>${day(from)} – ${day(to)}</small>`;
+    b.classList.toggle("on", form.elements.date_from.value === from && form.elements.date_to.value === to);
+    b.addEventListener("click", () => {
+      form.elements.date_from.value = from;
+      form.elements.date_to.value = to;
+      showHolidays();
+    });
+    box.append(b);
+  }
+  document.getElementById("holidays_hint").textContent = stateSelect.value
+    ? (box.children.length ? "Tipp setzt Abflug und Rückkehr (mit dem Wochenende davor und danach). Gespeichert wird mit „Suchen“." : "Keine bekannten Ferien mehr für dieses Schuljahr.")
+    : "Bundesland wählen: ein Tipp auf die Ferien setzt Abflug und Rückkehr.";
+}
+stateSelect.addEventListener("change", () => {
+  try { localStorage.setItem("ua_state", stateSelect.value); } catch { /* no storage */ }
+  showHolidays();
+});
+form.elements.date_from.addEventListener("change", showHolidays);
+form.elements.date_to.addEventListener("change", showHolidays);
+
+/* groups and regions: a tick adds the name to the wished destinations, no tick removes it.
+   Every name is either a group of the server (places.py GROUPS) or a destination restplatzbörse.at knows. */
+const GROUPS = ["Griechische Inseln", "Balearen", "Kanaren", "Zypern", "Kroatien", "Dalmatien", "Istrien", "Türkei", "Ägypten", "Rotes Meer", "Emirate", "Malediven", "Karibik", "Sizilien", "Sardinien", "Madeira", "Algarve", "Costa Brava", "Costa del Sol"];
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const wishes = () => form.elements.destinations.value.split(",").map((w) => w.trim()).filter(Boolean);
+for (const name of GROUPS) {
+  const l = Object.assign(document.createElement("label"), { className: "chip" });
+  l.append(Object.assign(document.createElement("input"), { type: "checkbox", name: "group", value: name }), name);
+  document.getElementById("groups").append(l);
+}
+function syncGroups() {
+  const have = new Set(wishes().map(fold));
+  let n = 0;
+  for (const i of form.querySelectorAll('input[name="group"]')) {
+    i.checked = have.has(fold(i.value));
+    i.parentElement.classList.toggle("on", i.checked);  // also styled when set by script
+    n += i.checked;
+  }
+  document.getElementById("groups_count").textContent = n ? `· ${n} gewählt` : "";
+}
+form.addEventListener("change", (e) => {
+  if (e.target.name !== "group") return;
+  const rest = wishes().filter((w) => fold(w) !== fold(e.target.value));
+  form.elements.destinations.value = (e.target.checked ? [...rest, e.target.value] : rest).join(", ");
+  syncGroups();
+});
+form.elements.destinations.addEventListener("input", syncGroups);
+
+document.getElementById("clear_destinations").addEventListener("click", () => {
+  form.elements.destinations.value = "";
+  syncGroups();
+  form.elements.destinations.focus();
+});
+
 function fill(s) {
   if (!s || !s.date_from) return;
   localStorage.setItem("ua_settings", JSON.stringify(s));  // shown at once next time, also offline
@@ -36,6 +129,8 @@ function fill(s) {
   for (const i of form.querySelectorAll('input[name="providers"]')) i.checked = (s.providers || []).includes(i.value);
   for (const i of form.querySelectorAll('input[name="airports"]')) i.checked = (s.airports || []).includes(i.value);
   for (const i of form.querySelectorAll('input[name="boards"]')) i.checked = (s.boards || []).includes(i.value);
+  showHolidays();
+  syncGroups();
   const day = (iso) => iso.split("-").reverse().map(Number).join(".");
   document.getElementById("summary").textContent =
     `${s.adults} Erwachsene · ${day(s.date_from)} – ${day(s.date_to)} · ${s.nights_min === s.nights_max ? s.nights_min : `${s.nights_min}–${s.nights_max}`} Nächte`;

@@ -29,11 +29,19 @@ _RPB_RANK = {"regiongroup": 0, "region_group": 0, "topregiongroup": 0, "country"
 RPB_KEYS = {"region": "Regions", "city": "Cities"}  # every other type: RegionGroups
 
 # names that no provider knows as one destination: the places they stand for
+# (checked against the destination search of restplatzbörse.at). Islands rather than 'Balearen': the
+# alarm compares names with the offer's location, which says 'Spanien, Mallorca', not 'Balearen'.
+_BALEARIC = ["Mallorca", "Ibiza", "Menorca", "Formentera"]
+_CANARY = ["Teneriffa", "Gran Canaria", "Fuerteventura", "Lanzarote", "La Palma"]
 GROUPS = {
     "Griechische Inseln": ["Kreta", "Rhodos", "Kos", "Korfu", "Zakynthos", "Kefalonia", "Santorin", "Mykonos"],
-    "Kanarische Inseln": ["Kanaren"],
+    "Balearen": _BALEARIC,
+    "Kanaren": _CANARY,
+    "Kanarische Inseln": _CANARY,
+    "Dalmatien": ["Norddalmatien", "Mitteldalmatien", "Süddalmatien"],
+    "Rotes Meer": ["Hurghada", "Marsa Alam", "Sharm el Sheikh"],
     "Karibik": ["Dominikanische Republik", "Kuba", "Jamaika", "Mexiko"],
-    "Emirate": ["Vereinigte Arabische Emirate"],
+    "Emirate": ["Dubai", "Abu Dhabi", "Ras Al-Khaimah", "Fujairah"],  # 'Vereinigte Arabische Emirate' is unknown there
 }
 
 _WORDS = re.compile(r"[\w-]+")

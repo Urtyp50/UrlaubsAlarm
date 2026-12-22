@@ -68,6 +68,24 @@
     #status { color:var(--secondary-text-color); text-align:center; font-size:.85rem; min-height:1.2em; }
     #version { color:var(--secondary-text-color); opacity:.7; text-align:center; font-size:.72rem; padding-bottom:16px; }
     #providers, #flight_hotel { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
+    /* a text field with a button to empty it */
+    .clr { position:relative; }
+    .clr input { padding-right:40px; }
+    .clr button { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:34px; height:34px; border:0;
+                  border-radius:50%; background:transparent; color:var(--secondary-text-color); font-size:20px; line-height:1;
+                  cursor:pointer; }
+    .clr button:hover { color:var(--accent); }
+    .clr input:placeholder-shown + button { display:none; }
+    /* school holidays: a chip sets the dates */
+    .chip.btn { font:inherit; font-size:.82rem; flex-direction:column; line-height:1.25; }
+    .chip.btn small { font-weight:400; font-size:.72rem; opacity:.85; }
+    .chip.on { color:var(--accent); border-color:var(--accent); background:rgba(230,81,0,.12); font-weight:600; }
+    /* groups and regions for the wished destinations, folded away */
+    details.sub { margin-top:10px; border:1px solid var(--divider-color); border-radius:12px; background:var(--secondary-background-color); }
+    details.sub > summary { padding:10px 12px; font-size:.82rem; color:var(--secondary-text-color); gap:8px; }
+    details.sub > summary .chev { margin-left:auto; }
+    details.sub .chips { padding:0 10px 10px; }
+    details.sub .chip { background:var(--card-background-color); }
     @media (max-width:520px) { .chips { grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); } }
   </style>
 </head>
@@ -87,6 +105,11 @@
             <label class="f">Nächte mindestens<input type="number" name="nights_min" min="1" max="28" inputmode="numeric" required></label>
             <label class="f">Nächte höchstens<input type="number" name="nights_max" min="1" max="28" inputmode="numeric" required></label>
           </div>
+          <div class="grid" style="margin-top:10px">
+            <label class="f">Schulferien in<select id="state"><option value="">– Bundesland –</option></select></label>
+          </div>
+          <div class="chips" id="holidays" style="margin-top:10px"></div>
+          <div class="hint" id="holidays_hint">Bundesland wählen: ein Tipp auf die Ferien setzt Abflug und Rückkehr.</div>
           <div class="grid" style="margin-top:10px">
             <label class="f">Frühester Abflug<input type="date" name="date_from" required></label>
             <label class="f">Späteste Rückkehr<input type="date" name="date_to" required></label>
@@ -125,7 +148,12 @@
         <div class="sec"><div class="lbl">Verpflegung</div><div class="chips" id="boards"></div><div class="hint">Keine Auswahl = egal</div></div>
         <div class="sec">
           <div class="lbl">Alarm</div>
-          <label class="f">Wunschziele, mit Komma getrennt: dort wird zusätzlich gezielt gesucht; bei gleichnamigen Orten das Land in Klammern<input type="text" name="destinations" placeholder="z. B. Kreta, Dubai, Glasgow (Schottland)"></label>
+          <label class="f">Wunschziele, mit Komma getrennt: dort wird zusätzlich gezielt gesucht; bei gleichnamigen Orten das Land in Klammern<span class="clr"><input type="text" name="destinations" placeholder="z. B. Kreta, Dubai, Glasgow (Schottland)"><button type="button" id="clear_destinations" aria-label="Wunschziele löschen" title="Löschen">×</button></span></label>
+          <details class="sub" id="groups_box">
+            <summary><span>Gruppen &amp; Regionen auswählen</span><span class="sb" id="groups_count"></span><span class="chev">▾</span></summary>
+            <div class="chips" id="groups"></div>
+          </details>
+          <div class="hint">Ein Häkchen trägt die Gruppe ins Feld ein, ohne Häkchen fliegt sie raus. × löscht alle Wunschziele. Gespeichert wird mit „Suchen“.</div>
         </div>
         <div class="sec">
           <div class="lbl">Mega-Deals</div>

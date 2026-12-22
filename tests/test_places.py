@@ -150,3 +150,18 @@ def test_engine_searches_every_island_of_a_group():
     assert result.places == [{"wish": "grichische inseln", "found": True, "name": "Griechische Inseln",
                               "detail": ", ".join(places.GROUPS["Griechische Inseln"])}]
     assert sum(u.startswith(places.RPB_SUGGEST) for u in asked) == len(places.GROUPS["Griechische Inseln"])
+
+
+def test_groups_stand_for_places_the_alarm_can_find():
+    # the offer's location names the island or region, not the group
+    assert places.alarm_names(["Balearen"]) == ["Mallorca", "Ibiza", "Menorca", "Formentera"]
+    assert "Teneriffa" in places.alarm_names(["kanaren"]) and "Teneriffa" in places.alarm_names(["Kanarische Inseln"])
+    assert places.alarm_names(["Emirate", "Zypern"]) == ["Dubai", "Abu Dhabi", "Ras Al-Khaimah", "Fujairah", "Zypern"]
+
+
+def test_web_app_groups_are_known():
+    import re
+    from pathlib import Path
+    app = (Path(__file__).parents[1] / "pwa/site/app.js").read_text(encoding="utf-8")
+    names = re.findall(r'"([^"]+)"', re.search(r"const GROUPS = \[([^\]]*)\]", app).group(1))
+    assert "Griechische Inseln" in names and "Balearen" in names and len(names) == len(set(names))
